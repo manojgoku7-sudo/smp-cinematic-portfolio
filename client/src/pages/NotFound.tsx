@@ -1,6 +1,4 @@
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { AlertCircle, Home } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useLocation } from "wouter";
 
 export default function NotFound() {
@@ -11,42 +9,50 @@ export default function NotFound() {
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-slate-50 to-slate-100">
-      <Card className="w-full max-w-lg mx-4 shadow-lg border-0 bg-white/80 backdrop-blur-sm">
-        <CardContent className="pt-8 pb-8 text-center">
-          <div className="flex justify-center mb-6">
-            <div className="relative">
-              <div className="absolute inset-0 bg-red-100 rounded-full animate-pulse" />
-              <AlertCircle className="relative h-16 w-16 text-red-500" />
-            </div>
-          </div>
+    <main className="relative flex min-h-screen w-full items-center justify-center overflow-hidden bg-[#09090f] px-6 py-16 text-[#f1eff7]">
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse 60% 45% at 50% 35%, rgba(139, 92, 246, 0.14), transparent 70%)",
+        }}
+        aria-hidden="true"
+      />
 
-          <h1 className="text-4xl font-bold text-slate-900 mb-2">404</h1>
+      <section className="relative z-10 w-full max-w-lg rounded-2xl border border-white/10 bg-[#110e1a]/90 p-8 text-center shadow-2xl sm:p-11">
+        <div className="mx-auto mb-6 flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border border-violet-300/30 bg-[#171226]">
+          <img
+            src="/images/smp-mj-monogram-clear-j_24fbf37a.png"
+            alt="S Manoj Prabhu monogram"
+            decoding="async"
+            className="h-full w-full scale-110 object-cover"
+            referrerPolicy="no-referrer"
+          />
+        </div>
 
-          <h2 className="text-xl font-semibold text-slate-700 mb-4">
-            Page Not Found
-          </h2>
+        <p className="font-mono text-xs tracking-[0.18em] text-violet-300 tabular-nums">
+          Error 404
+        </p>
 
-          <p className="text-slate-600 mb-8 leading-relaxed">
-            Sorry, the page you are looking for doesn't exist.
-            <br />
-            It may have been moved or deleted.
-          </p>
+        <h1 className="display mt-3 text-3xl font-semibold tracking-tight text-white [text-wrap:balance] sm:text-4xl">
+          This page could not be found
+        </h1>
 
-          <div
-            id="not-found-button-group"
-            className="flex flex-col sm:flex-row gap-3 justify-center"
+        <p className="mx-auto mt-4 max-w-sm text-sm leading-6 text-[#aca6ba]">
+          The route you followed does not exist or has moved. Return to the main portfolio to explore projects and contact details.
+        </p>
+
+        <div className="mt-8 flex justify-center">
+          <button
+            type="button"
+            onClick={handleGoHome}
+            className="signal-button primary inline-flex items-center gap-2 whitespace-nowrap px-5 py-2.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-400"
           >
-            <Button
-              onClick={handleGoHome}
-              className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg"
-            >
-              <Home className="w-4 h-4 mr-2" />
-              Go Home
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+            <ArrowLeft size={15} aria-hidden="true" />
+            <span>Back to portfolio</span>
+          </button>
+        </div>
+      </section>
+    </main>
   );
 }

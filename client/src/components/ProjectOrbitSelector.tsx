@@ -1,7 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { LazyProjectImage, markImagePredecoded } from "@/hooks/useLazyImage";
+import { scrollToElement } from "@/hooks/useSmoothScroll";
+
+function formatProjectIndex(index: string | number): string {
+  const numeric = String(index).replace(/\D+/g, "").replace(/^0+/, "") || "1";
+  return numeric.padStart(2, "0");
+}
 
 const predecodedOrbitImages = new Set<string>();
 
@@ -154,7 +160,6 @@ export function ProjectOrbitSelector({
   reduceMotion = false,
 }: ProjectOrbitSelectorProps) {
   const isAnimated = !motionPaused && !lowDataMode && !reduceMotion;
-  const [hoveredId, setHoveredId] = useState<OrbitProject["id"] | null>(null);
   const shellRef = useRef<HTMLDivElement>(null);
 
   const currentProject =
@@ -209,11 +214,10 @@ export function ProjectOrbitSelector({
   }, [lowDataMode]);
 
   const scrollToStudy = (id: OrbitProject["id"]) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    scrollToElement(id, -84);
   };
+  const formattedActiveIndex = formatProjectIndex(currentProject.index);
+  const formattedTotalCount = String(projects.length).padStart(2, "0");
 
   return (
     <div
@@ -247,11 +251,11 @@ export function ProjectOrbitSelector({
             return (
               <button
                 key={proj.id}
+                type="button"
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => onSelectProject(proj.id)}
                 onMouseEnter={() => {
-                  setHoveredId(proj.id);
                   onHoverProject?.(proj.id);
                   if (!lowDataMode) void predecodeOrbitArtwork(details.image);
                 }}
@@ -259,7 +263,6 @@ export function ProjectOrbitSelector({
                   if (!lowDataMode) void predecodeOrbitArtwork(details.image);
                 }}
                 onMouseLeave={() => {
-                  setHoveredId(null);
                   onHoverProject?.(null);
                 }}
                 className={`relative flex items-center justify-between gap-1.5 sm:gap-2 rounded-lg px-2.5 sm:px-3.5 py-2 sm:py-2.5 min-w-0 text-left transition-colors duration-200 ${
@@ -279,7 +282,7 @@ export function ProjectOrbitSelector({
                 )}
                 <div className="relative z-10 flex items-center gap-2 min-w-0">
                   <span className="font-mono text-[0.68rem] text-white/40">
-                    {proj.index}
+                    {formatProjectIndex(proj.index)}
                   </span>
                   <span className="text-xs sm:text-sm font-medium tracking-tight truncate">
                     {details.shortTitle}
@@ -372,7 +375,7 @@ export function ProjectOrbitSelector({
                   />
                 </button>
                 <span className="text-xs text-white/40 font-mono">
-                  Study 0{currentProject.index} of 04
+                  Study {formattedActiveIndex} / {formattedTotalCount}
                 </span>
               </div>
             </motion.div>
@@ -419,7 +422,7 @@ export function ProjectOrbitSelector({
                 {/* Bottom Bar on Artwork */}
                 <div className="absolute bottom-3.5 left-3.5 right-3.5 flex items-center justify-between text-xs text-white/90">
                   <span className="font-mono text-white/70">
-                    0{currentProject.index} // {currentDetails.shortTitle}
+                    {formattedActiveIndex} / {currentDetails.shortTitle}
                   </span>
                   <span className="inline-flex items-center gap-1 font-medium text-cyan-300 opacity-90 transition-opacity group-hover:opacity-100 group-hover:underline">
                     <span>Inspect</span>

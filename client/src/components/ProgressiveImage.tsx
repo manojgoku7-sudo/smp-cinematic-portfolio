@@ -51,12 +51,12 @@ export const ProgressiveImage = memo(function ProgressiveImage({
   className = "",
   placeholderClassName = "",
   fullImageClassName = "",
-  rootMargin = "220px 0px",
+  rootMargin = "600px 0px",
   threshold = 0.01,
   onLoad,
   motionPaused = false,
 }: ProgressiveImageProps) {
-  const { containerRef, imgRef, currentSrc, isIntersecting, isLoaded, handleLoad } =
+  const { containerRef, imgRef, currentSrc, isLoaded, handleLoad } =
     useLazyImage<HTMLDivElement>({
       src,
       enabled: typeof shouldLoad === "boolean" ? shouldLoad : true,
@@ -69,7 +69,6 @@ export const ProgressiveImage = memo(function ProgressiveImage({
     <div
       ref={containerRef}
       className={`progressive-image-container ${className}`}
-      style={{ aspectRatio: `${width} / ${height}` }}
     >
       {/* 1. Low-res blurred placeholder (instantly rendered via inline base64 with fixed dimensions) */}
       <img
@@ -95,7 +94,8 @@ export const ProgressiveImage = memo(function ProgressiveImage({
         decoding="async"
         fetchPriority={fetchPriority}
         referrerPolicy="no-referrer"
-        onLoad={isIntersecting ? handleLoad : undefined}
+        onLoad={handleLoad}
+        onError={handleLoad}
         aria-hidden={!isLoaded}
         className={`progressive-full-image ${isLoaded ? "is-loaded" : ""} ${fullImageClassName}`}
         style={motionPaused ? { transition: "none" } : undefined}

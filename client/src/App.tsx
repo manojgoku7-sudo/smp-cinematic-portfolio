@@ -3,11 +3,9 @@
  */
 import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { Route, Switch } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
-import { usePerformanceMonitor } from "./hooks/usePerformanceMonitor";
 import Home from "./pages/Home";
 
 const NotFound = lazy(() => import("@/pages/NotFound"));
@@ -25,15 +23,11 @@ function Router() {
 }
 
 export default function App() {
-  usePerformanceMonitor();
-
   return (
     <ErrorBoundary>
       <ThemeProvider defaultTheme="dark">
-        <TooltipProvider>
-          <Toaster theme="dark" richColors />
-          <Router />
-        </TooltipProvider>
+        <Toaster theme="dark" richColors />
+        <Router />
       </ThemeProvider>
     </ErrorBoundary>
   );

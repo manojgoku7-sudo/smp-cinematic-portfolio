@@ -2,31 +2,65 @@
  * Obsidian Studio page — an asymmetric editorial reel with ultraviolet signals and purposeful micro-motion.
  * Hero portrait: calibrated video frames follow the cursor on fine-pointer devices, with a static fallback.
  */
-import { FocusEvent, FormEvent, memo, MouseEvent, PointerEvent as ReactPointerEvent, ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, FocusEvent, FormEvent, lazy, memo, MouseEvent, PointerEvent as ReactPointerEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useReducedMotion, useSpring, useTransform, type Variants } from "framer-motion";
-import { createPortal } from "react-dom";
-import { Dialog, Dialog as DialogRoot, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
-import { Spinner } from "@/components/ui/spinner";
 import { toast } from "sonner";
-import { CyberTypingDescription } from "@/components/CyberTypingDescription";
-import { ExperienceConnectionMap } from "@/components/ExperienceConnectionMap";
-import { MobileNavDrawer } from "@/components/MobileNavDrawer";
 import { AmbientBackground } from "@/components/AmbientBackground";
 import { MagneticNav } from "@/components/MagneticNav";
-import { ProjectOrbitSelector } from "@/components/ProjectOrbitSelector";
 import { ProgressiveImage } from "@/components/ProgressiveImage";
 import { CursorPortrait } from "@/components/CursorPortrait";
 import { LazyProjectImage, markImagePredecoded } from "@/hooks/useLazyImage";
 import { scrollToElement } from "@/hooks/useSmoothScroll";
+
+const ExperienceConnectionMap = lazy(() =>
+  import("@/components/ExperienceConnectionMap").then((m) => ({ default: m.ExperienceConnectionMap }))
+);
+const MobileNavDrawer = lazy(() =>
+  import("@/components/MobileNavDrawer").then((m) => ({ default: m.MobileNavDrawer }))
+);
+const ProjectOrbitSelector = lazy(() =>
+  import("@/components/ProjectOrbitSelector").then((m) => ({ default: m.ProjectOrbitSelector }))
+);
+const SocialSharePreviewModal = lazy(() =>
+  import("@/components/SocialSharePreviewModal").then((m) => ({ default: m.SocialSharePreviewModal }))
+);
+const FloatingCardSuitsField = lazy(() =>
+  import("@/components/FloatingCardSuitsField").then((m) => ({ default: m.FloatingCardSuitsField }))
+);
+const CredentialsSignalCanvas = lazy(() =>
+  import("@/components/CredentialsSignalCanvas").then((m) => ({ default: m.CredentialsSignalCanvas }))
+);
+const ExperienceContoursCanvas = lazy(() =>
+  import("@/components/ExperienceContoursCanvas").then((m) => ({ default: m.ExperienceContoursCanvas }))
+);
+const CollectionFieldCanvas = lazy(() =>
+  import("@/components/CollectionFieldCanvas").then((m) => ({ default: m.CollectionFieldCanvas }))
+);
+const CredentialPreviewDialog = lazy(() =>
+  import("@/components/PortfolioBriefDialogs").then((m) => ({ default: m.CredentialPreviewDialog }))
+);
+const AttackStudyDialog = lazy(() =>
+  import("@/components/PortfolioBriefDialogs").then((m) => ({ default: m.AttackStudyDialog }))
+);
+const DeliveryStudyDialog = lazy(() =>
+  import("@/components/PortfolioBriefDialogs").then((m) => ({ default: m.DeliveryStudyDialog }))
+);
+const AIContentStudioDialog = lazy(() =>
+  import("@/components/PortfolioBriefDialogs").then((m) => ({ default: m.AIContentStudioDialog }))
+);
+const PolurCharmDialog = lazy(() =>
+  import("@/components/PortfolioBriefDialogs").then((m) => ({ default: m.PolurCharmDialog }))
+);
+const ProjectCollectionDialog = lazy(() =>
+  import("@/components/PortfolioBriefDialogs").then((m) => ({ default: m.ProjectCollectionDialog }))
+);
 import {
   ArrowDownRight,
   ArrowUpRight,
   BriefcaseBusiness,
   Check,
   CircleCheckBig,
-  ChevronLeft,
-  ChevronRight,
   Cloud,
   Code2,
   Copy,
@@ -46,6 +80,7 @@ import {
   Play,
   Send,
   Server,
+  Share2,
   Sparkles,
   UserPlus,
   X,
@@ -56,6 +91,13 @@ const navItems = [
   ["Work", "work"],
   ["Experience", "experience"],
   ["Contact", "contact"],
+] as const;
+
+const HERO_NAME_SPARKS = [
+  { left: "8%", top: "22%", dx: "34px", dy: "-10px", tilt: "-28deg", delay: "-1.1s" },
+  { left: "56%", top: "14%", dx: "22px", dy: "14px", tilt: "36deg", delay: "-3.2s" },
+  { left: "82%", top: "63%", dx: "-28px", dy: "-12px", tilt: "-48deg", delay: "-4.7s" },
+  { left: "27%", top: "76%", dx: "42px", dy: "-8px", tilt: "12deg", delay: "-5.8s" },
 ] as const;
 
 const skills = [
@@ -160,38 +202,6 @@ const caseSignals = {
   },
 } as const;
 type CaseStudyId = keyof typeof caseSignals;
-const aiContentStudio = {
-  title: "YouTube Auto-Uploader & Autonomous AI Content Studio",
-  category: "AI & Backend Automation / Media Processing Pipelines",
-  status: "Production-Ready / Deployed",
-  role: "Lead Backend & Automation Architect",
-  description: "An autonomous YouTube content automation engine and media-processing pipeline built with Python for continuous cloud operation. It monitors multiple channels, creates vertical Shorts, prepares multilingual metadata and thumbnails, schedules publishing, and tracks operational risk.",
-  problem: "Reduces repetitive manual work across content monitoring, downloading, editing, metadata preparation, and scheduling while managing reliability, quotas, duplicate processing, and content-risk monitoring.",
-  features: ["Autonomous multi-channel ingestion and monitoring", "Resilient multi-tier download and processing paths", "Automated vertical Shorts generation with FFmpeg", "AI-assisted SEO tags and descriptions with Groq LLaMA", "Gemini-powered multimodal captions and thumbnail workflows", "Bilingual localization and metadata workflows", "Weekly mashup and collage generation", "SHA-256 and similarity-based deduplication", "Telegram remote control with approval workflows", "Copyright and content-risk alerts", "Cloud recovery, retries, and API quota management"],
-  highlights: ["Fallback routing when individual download or processing paths fail", "SHA-256 persistence, regex filtering, and fuzzy matching for duplicate reduction", "State and OAuth credential restoration through stateless cloud cold starts", "Thread-safe API client management with quota tracking", "Exponential-backoff retries for network and API failures", "Concurrent processing controls using locks and events"],
-  stack: [
-    { label: "AI & APIs", values: ["YouTube Data API v3", "Google Gemini API", "Imagen 3", "Groq LLaMA", "Telegram Bot API", "Pyrogram", "JSONBin API", "Deep Translator"] },
-    { label: "Media", values: ["FFmpeg", "FFprobe", "MoviePy", "Pillow", "yt-dlp"] },
-    { label: "Cloud & reliability", values: ["Python 3.11+", "Render", "GitHub Actions", "Multithreading", "threading.Lock", "RLock", "Event", "urllib3", "Exponential Backoff"] },
-  ],
-  tags: ["Python", "YouTube API v3", "Google Gemini AI", "Imagen 3", "Groq LLaMA", "FFmpeg", "yt-dlp", "GitHub Actions", "Telegram Bot API", "Multithreading", "Pillow", "Render Cloud", "Media Automation"],
-} as const;
-const polurCharm = {
-  title: "Polur Charm",
-  category: "Web Development / Travel & Civic Tech",
-  status: "In Progress / Active",
-  role: "Full-Stack Frontend Developer",
-  description: "An interactive bilingual digital tourism and civic discovery platform for Polur, Parvathamalai, and surrounding heritage destinations.",
-  problem: "Brings travel planning, pilgrimage information, civic essentials, local discovery, and safety guidance into a clearer digital experience for residents and visitors.",
-  features: ["Local directory for attractions, cuisine, hotels, and agro-tourism", "Side-by-side destination comparison", "24/7 transit hub with bus schedules, train routes, fare estimator, and regional assistant", "English and Tamil localization", "Emergency contacts and public utility maps", "Gamified Heritage Quest with quiz trails, XP points, and collectible badges", "Smart trip planner, ghat road safety advisor, full moon trek alerts, and budget calculators"],
-  highlights: ["Structured travel and civic information into a single discovery system", "Designed bilingual content pathways for English and Tamil visitors", "Paired live-transit planning with public-service information", "Turned heritage exploration into guided, replayable quest journeys", "Applied SEO and Schema.org thinking to a regional discovery experience"],
-  stack: [
-    { label: "Application", values: ["React 19", "TypeScript", "TanStack Start", "TanStack Router", "TanStack Query"] },
-    { label: "Interface", values: ["Tailwind CSS v4", "Radix UI", "Vite", "Zod", "Recharts"] },
-    { label: "Experience", values: ["i18n Localization", "SEO", "Schema.org", "Travel discovery", "Civic information"] },
-  ],
-  tags: ["React 19", "TypeScript", "TanStack Start", "TanStack Router", "Tailwind CSS", "Radix UI", "i18n Localization", "SEO", "Schema.org", "Travel Tech", "Civic Tech"],
-} as const;
 const projectCollection = [
   {
     id: "anime-pinterest-automation",
@@ -571,23 +581,23 @@ function scrollToSection(id: string) {
 }
 
 async function downloadResume() {
-  const possiblePdfs = [
-    "/S_Manoj_Prabhu_Resume.pdf",
-    "/S-Manoj-Prabhu-Resume.pdf",
-    "/resume.pdf",
-  ];
+  const possiblePdfs = ["/S_Manoj_Prabhu_Resume.pdf"];
 
   for (const pdfPath of possiblePdfs) {
     try {
       const res = await fetch(pdfPath, { method: "HEAD" });
       const contentType = res.headers.get("content-type") || "";
       if (res.ok && !contentType.includes("text/html")) {
+        const fileName = pdfPath.replace(/^\//, "");
         const anchor = document.createElement("a");
         anchor.href = pdfPath;
-        anchor.download = pdfPath.replace(/^\//, "");
+        anchor.download = fileName;
         document.body.appendChild(anchor);
         anchor.click();
         anchor.remove();
+        toast.success("Résumé PDF downloaded", {
+          description: `${fileName} · Saved to your device.`,
+        });
         return;
       }
     } catch {
@@ -667,6 +677,9 @@ CERTIFICATIONS
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(url);
+  toast.success("Résumé downloaded", {
+    description: "S-Manoj-Prabhu-Resume.txt · Plain-text edition saved.",
+  });
 }
 
 /* ============================================================================
@@ -697,26 +710,6 @@ const Reveal = memo(function Reveal({ children, delay = 0, className = "" }: { c
   );
 });
 
-const gravityLetterVariants: Variants = {
-  hidden: (index: number) => ({
-    x: ((index % 5) - 2) * 3,
-    y: 9 + (index % 3) * 3,
-    rotate: ((index % 3) - 1) * 1.2,
-    opacity: 0.6,
-  }),
-  visible: (index: number) => ({
-    x: 0,
-    y: 0,
-    rotate: 0,
-    opacity: 1,
-    transition: {
-      duration: 0.54,
-      delay: 0.08 + (index % 8) * 0.035,
-      ease: [0.23, 1, 0.32, 1] as [number, number, number, number],
-    },
-  }),
-};
-
 const GravityHeading = memo(function GravityHeading({
   title,
   motionPaused,
@@ -736,6 +729,7 @@ const GravityHeading = memo(function GravityHeading({
   const containerRef = useRef<HTMLHeadingElement | null>(null);
   const letterRefs = useRef<(HTMLSpanElement | null)[]>([]);
   const cachedCentersRef = useRef<{ x: number; y: number }[] | null>(null);
+  const cachedScrollYRef = useRef<number>(0);
   const rafId = useRef<number | null>(null);
 
   useEffect(() => {
@@ -746,13 +740,18 @@ const GravityHeading = memo(function GravityHeading({
         (!hasFinePointer && window.matchMedia("(hover: none) and (pointer: coarse)").matches) ||
           window.innerWidth < 768,
       );
+      cachedCentersRef.current = null;
     };
     window.addEventListener("resize", updateMode, { passive: true });
-    return () => window.removeEventListener("resize", updateMode);
+    return () => {
+      if (rafId.current) cancelAnimationFrame(rafId.current);
+      window.removeEventListener("resize", updateMode);
+    };
   }, []);
 
   const cacheLetterCenters = useCallback(() => {
     if (staticType || isTouchHeading) return;
+    cachedScrollYRef.current = window.scrollY || 0;
     cachedCentersRef.current = letterRefs.current.map((letter) => {
       if (!letter) return { x: -9999, y: -9999 };
       const rect = letter.getBoundingClientRect();
@@ -770,7 +769,7 @@ const GravityHeading = memo(function GravityHeading({
     }
     cachedCentersRef.current = null;
     letterRefs.current.forEach((letter) => {
-      if (letter) {
+      if (letter && letter.style.transform) {
         letter.style.transform = "";
         letter.style.textShadow = "";
         letter.style.color = "";
@@ -782,7 +781,7 @@ const GravityHeading = memo(function GravityHeading({
     (e: React.PointerEvent<HTMLHeadingElement>) => {
       if (staticType || isTouchHeading || e.pointerType === "touch") return;
 
-      if (!cachedCentersRef.current) {
+      if (!cachedCentersRef.current || Math.abs((window.scrollY || 0) - cachedScrollYRef.current) > 2) {
         cacheLetterCenters();
       }
 
@@ -834,24 +833,8 @@ const GravityHeading = memo(function GravityHeading({
     [cacheLetterCenters, isTouchHeading, staticType],
   );
 
-  useEffect(() => {
-    if (isTouchHeading) return;
-    const invalidateCache = () => {
-      cachedCentersRef.current = null;
-    };
-    window.addEventListener("scroll", invalidateCache, { passive: true });
-    window.addEventListener("resize", invalidateCache, { passive: true });
-    return () => {
-      if (rafId.current) cancelAnimationFrame(rafId.current);
-      window.removeEventListener("scroll", invalidateCache);
-      window.removeEventListener("resize", invalidateCache);
-    };
-  }, [isTouchHeading]);
-
   const words = useMemo(() => title.split(" "), [title]);
 
-  // On touch/mobile screens, render a single GPU-composited heading reveal
-  // instead of 35+ individual spring-animated character spans per section.
   if (isTouchHeading) {
     return (
       <motion.h2
@@ -874,9 +857,10 @@ const GravityHeading = memo(function GravityHeading({
       ref={containerRef}
       className={className}
       aria-label={title}
-      initial={staticType ? false : "hidden"}
-      whileInView={staticType ? undefined : "visible"}
+      initial={staticType ? false : { opacity: 0, y: 12 }}
+      whileInView={staticType ? undefined : { opacity: 1, y: 0 }}
       viewport={{ once: true, amount: "some", margin: "0px 0px 60px 0px" }}
+      transition={{ duration: 0.38, ease: [0.23, 1, 0.32, 1] }}
       onPointerEnter={cacheLetterCenters}
       onPointerMove={handlePointerMove}
       onPointerLeave={resetLensing}
@@ -886,20 +870,17 @@ const GravityHeading = memo(function GravityHeading({
           <span className="gravity-word">
             {word.split("").map((character, characterIndex) => {
               const currentRefIdx = letterCount++;
-              const index = wordIndex * 8 + characterIndex;
               return (
-                <motion.span
+                <span
                   key={`${character}-${characterIndex}`}
                   ref={(el) => {
                     letterRefs.current[currentRefIdx] = el;
                   }}
-                  custom={index}
-                  variants={staticType ? undefined : gravityLetterVariants}
                   className="gravity-letter"
                   aria-hidden="true"
                 >
                   {character}
-                </motion.span>
+                </span>
               );
             })}
           </span>
@@ -945,26 +926,41 @@ const SectionIntro = memo(function SectionIntro({
 const HeroRoleCycle = memo(function HeroRoleCycle({ paused }: { paused: boolean }) {
   const reduceMotion = useReducedMotion();
   const [roleIndex, setRoleIndex] = useState(0);
+  const [inView, setInView] = useState(true);
+  const containerRef = useRef<HTMLParagraphElement>(null);
 
   useEffect(() => {
-    if (paused || reduceMotion) return;
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { threshold: 0.05 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (paused || reduceMotion || !inView) return;
     const cycle = window.setInterval(() => {
-      setRoleIndex((current) => (current + 1) % professionalRoles.length);
+      if (!document.hidden) {
+        setRoleIndex((current) => (current + 1) % professionalRoles.length);
+      }
     }, 3100);
     return () => window.clearInterval(cycle);
-  }, [paused, reduceMotion]);
+  }, [paused, reduceMotion, inView]);
 
   return (
-    <p className="hero-role-cycle" aria-live="polite">
+    <p ref={containerRef} className="hero-role-cycle" aria-live="polite">
       <span className="hero-role-label">Now operating as</span>
       <AnimatePresence mode="wait" initial={false}>
         <motion.span
           key={professionalRoles[roleIndex]}
           className="hero-role-value"
-          initial={reduceMotion ? false : { opacity: 0, y: 8, filter: "blur(4px)" }}
-          animate={reduceMotion ? {} : { opacity: 1, y: 0, filter: "blur(0px)" }}
-          exit={reduceMotion ? {} : { opacity: 0, y: -7, filter: "blur(3px)" }}
-          transition={{ duration: 0.32, ease: [0.23, 1, 0.32, 1] }}
+          initial={reduceMotion ? false : { opacity: 0, y: 8 }}
+          animate={reduceMotion ? {} : { opacity: 1, y: 0 }}
+          exit={reduceMotion ? {} : { opacity: 0, y: -7 }}
+          transition={{ duration: 0.28, ease: [0.23, 1, 0.32, 1] }}
         >
           {professionalRoles[roleIndex]}
         </motion.span>
@@ -1135,13 +1131,14 @@ const CollectionTiltCard = memo(function CollectionTiltCard({
     if (card) clearCardParallaxVars(card);
   };
 
+  const activeTilt = isFocused && !motionDisabled;
+
   return (
     <motion.div
       className="collection-tilt-plane"
       style={
-        motionDisabled
-          ? undefined
-          : {
+        activeTilt
+          ? {
               rotateX,
               rotateY,
               rotateZ,
@@ -1150,6 +1147,7 @@ const CollectionTiltCard = memo(function CollectionTiltCard({
               transformPerspective: 1150,
               transformStyle: "preserve-3d",
             }
+          : undefined
       }
     >
       <button
@@ -1195,18 +1193,18 @@ const CollectionTiltCard = memo(function CollectionTiltCard({
           className="collection-card-tilt-glare"
           aria-hidden="true"
           style={
-            motionDisabled
-              ? undefined
-              : {
+            activeTilt
+              ? {
                   background: glareBackground,
                   opacity: glareOpacity,
                 }
+              : undefined
           }
         />
         <span className="collection-card-light-sweep" aria-hidden="true" />
         <span className="collection-card-refraction" aria-hidden="true" />
         {index === 3 && <span className="smart-aroma-sensor-pulse" aria-hidden="true" />}
-        <span className="collection-card-index">0{index + 1} / 04</span>
+        <span className="collection-card-index">{String(index + 1).padStart(2, "0")} / {String(projectCollection.length).padStart(2, "0")}</span>
         <span className="collection-card-copy">
           <em>{project.label}</em>
           <b>{project.title}</b>
@@ -1275,7 +1273,7 @@ const DeliveryWalkthrough = memo(function DeliveryWalkthrough({ motionPaused, lo
       <div className="delivery-walkthrough-head"><div><span className="label">Flow walkthrough</span><p>Discover → cart → live order</p></div><button type="button" className="delivery-replay" onClick={() => setRunId((current) => current + 1)} disabled={staticPlayback} aria-label={staticPlayback ? "Walkthrough motion is currently paused" : "Replay food delivery walkthrough"}><Play size={12} />Replay</button></div>
       <div key={runId} className="delivery-device" aria-hidden="true">
         <div className="delivery-screen delivery-discover"><span className="device-status">9:41</span><p>Good evening</p><b>Find your next bite</b><span className="delivery-search">Search dishes</span><div className="delivery-cuisine-row"><i /><i /><i /></div><div className="delivery-restaurant"><span /><b>Local favourites</b><em>28 min · 4.8</em></div></div>
-        <div className="delivery-screen delivery-cart"><span className="device-status">9:42</span><p>Your order</p><b>Comfort bowl</b><div className="delivery-cart-line"><i /><span><strong>Spiced ramen</strong><em>Customise · 1 item</em></span><b>₹240</b></div><div className="delivery-total"><span>Total</span><b>₹269</b></div><button>Continue to payment</button></div>
+        <div className="delivery-screen delivery-cart"><span className="device-status">9:42</span><p>Your order</p><b>Comfort bowl</b><div className="delivery-cart-line"><i /><span><strong>Spiced ramen</strong><em>Customise · 1 item</em></span><b>₹240</b></div><div className="delivery-total"><span>Total</span><b>₹269</b></div><button type="button" tabIndex={-1}>Continue to payment</button></div>
         <div className="delivery-screen delivery-track"><span className="device-status">9:48</span><p>Order #SMP-07</p><b>On the way</b><div className="delivery-map"><i /><i /><span /></div><div className="delivery-rider"><span>●</span><div><b>Rider picked up your order</b><em>Arriving in 12 minutes</em></div></div></div>
         <div className="delivery-progress" aria-hidden="true"><i /><i /><i /></div>
       </div>
@@ -1369,6 +1367,126 @@ const AttackModelWalkthrough = memo(function AttackModelWalkthrough({ motionPaus
   );
 });
 
+const AttackDetectionLoop = memo(function AttackDetectionLoop({ motionPaused, lowDataMode }: { motionPaused: boolean; lowDataMode: boolean }) {
+  const reduceMotion = useReducedMotion();
+  const { ref, inView } = useWalkthroughInView<HTMLElement>();
+  const staticLoop = reduceMotion || motionPaused || lowDataMode;
+  const models = [
+    { name: "XGBoost", score: "85%", width: "85%", best: true },
+    { name: "Grad Boost", score: "81%", width: "81%", best: false },
+    { name: "SVM Kernel", score: "78%", width: "78%", best: false },
+    { name: "Logistic Reg", score: "74%", width: "74%", best: false },
+  ];
+  return (
+    <section
+      ref={ref}
+      className={`attack-benchmark-matrix ${staticLoop ? "is-static" : ""} ${!inView ? "is-offscreen" : ""}`}
+      aria-label="Supervised classifier accuracy benchmark and radar scan"
+    >
+      <div className="attack-benchmark-head">
+        <div>
+          <span className="label text-cyan-200">Model benchmark</span>
+          <p>Decision boundary scan → 4-classifier accuracy race</p>
+        </div>
+        <span className="attack-benchmark-badge">85% Top Lock</span>
+      </div>
+      <div className="attack-benchmark-stage" aria-hidden="true">
+        <div className="attack-radar-scope">
+          <span className="attack-radar-ring is-outer" />
+          <span className="attack-radar-ring is-inner" />
+          <span className="attack-radar-Crosshair-h" />
+          <span className="attack-radar-Crosshair-v" />
+          <span className="attack-radar-sweep" />
+          <i className="attack-radar-blip is-one" />
+          <i className="attack-radar-blip is-two" />
+          <i className="attack-radar-blip is-three" />
+          <small>v14</small>
+        </div>
+        <div className="attack-race-bars">
+          {models.map((m, idx) => (
+            <div key={m.name} className={`attack-race-row ${m.best ? "is-best" : ""}`}>
+              <span className="attack-race-name">{m.name}</span>
+              <div className="attack-race-track">
+                <i
+                  className="attack-race-fill"
+                  style={{ "--target-width": m.width, "--bar-index": idx } as CSSProperties}
+                />
+              </div>
+              <strong className="attack-race-score">{m.score}</strong>
+            </div>
+          ))}
+        </div>
+      </div>
+      <p className="attack-benchmark-note">
+        Comparative accuracy across four supervised algorithms; XGBoost isolates perpetration patterns with 85% peak precision.
+      </p>
+    </section>
+  );
+});
+
+const AttackClassifierRelay = memo(function AttackClassifierRelay({ motionPaused, lowDataMode }: { motionPaused: boolean; lowDataMode: boolean }) {
+  const reduceMotion = useReducedMotion();
+  const { ref, inView } = useWalkthroughInView<HTMLElement>();
+  const staticRelay = reduceMotion || motionPaused || lowDataMode;
+  return (
+    <section
+      ref={ref}
+      className={`attack-telemetry-strip ${staticRelay ? "is-static" : ""} ${!inView ? "is-offscreen" : ""}`}
+      aria-label="Feature entropy waveform and classification confusion matrix"
+    >
+      <div className="attack-telemetry-head">
+        <span className="label text-cyan-200">Signal telemetry</span>
+        <p>Feature entropy wave · Confusion matrix lock</p>
+      </div>
+      <div className="attack-telemetry-stage" aria-hidden="true">
+        <div className="attack-waveform-box">
+          <div className="attack-waveform-meta">
+            <span>ENTROPY STREAM</span>
+            <b>14 FEATURES · LIVE</b>
+          </div>
+          <svg className="attack-waveform-svg" viewBox="0 0 220 56" preserveAspectRatio="none">
+            <path
+              className="attack-wave-baseline"
+              d="M 0 38 Q 22 20, 44 36 T 88 30 T 132 38 T 176 26 T 220 34"
+            />
+            <path
+              className="attack-wave-signal"
+              d="M 0 42 L 18 40 L 32 14 L 46 46 L 64 34 L 82 10 L 96 44 L 118 28 L 136 8 L 152 45 L 174 22 L 192 12 L 206 38 L 220 30"
+            />
+          </svg>
+          <span className="attack-wave-laser" />
+          <div className="attack-waveform-Axis">
+            <span>01 / INGRESS</span>
+            <span>02 / KERNEL</span>
+            <span>03 / ISOLATED</span>
+          </div>
+        </div>
+        <div className="attack-matrix-grid">
+          <div className="attack-matrix-cell is-primary">
+            <span>TP · HIT</span>
+            <b>85.4%</b>
+          </div>
+          <div className="attack-matrix-cell">
+            <span>FP · DRIFT</span>
+            <b>06.8%</b>
+          </div>
+          <div className="attack-matrix-cell">
+            <span>FN · MISS</span>
+            <b>07.8%</b>
+          </div>
+          <div className="attack-matrix-cell is-accent">
+            <span>TN · CLEAN</span>
+            <b>84.6%</b>
+          </div>
+        </div>
+      </div>
+      <p className="attack-telemetry-note">
+        Continuous feature-vector harmonic analysis paired with validation matrix scoring to minimize false-positive drift.
+      </p>
+    </section>
+  );
+});
+
 const AutomationStudioWalkthrough = memo(function AutomationStudioWalkthrough({ motionPaused, lowDataMode }: { motionPaused: boolean; lowDataMode: boolean }) {
   return <AutomationReliabilityReel motionPaused={motionPaused} lowDataMode={lowDataMode} />;
 });
@@ -1432,367 +1550,6 @@ const CredentialSignalScan = memo(function CredentialSignalScan({ motionPaused }
   return <motion.span className={`credential-signal-scan ${entered && !staticMotion ? "is-active" : ""}`} aria-hidden="true" initial={staticMotion ? false : { opacity: 0 }} whileInView={staticMotion ? {} : { opacity: 1 }} viewport={{ once: true, amount: "some", margin: "0px 0px 60px 0px" }} onViewportEnter={() => setEntered(true)} transition={{ duration: .2 }}><i /><i /><i /></motion.span>;
 });
 
-function CredentialPreviewDialog({ credential, open, onOpenChange, motionPaused, lowDataMode }: { credential: typeof certifications[number] | null; open: boolean; onOpenChange: (open: boolean) => void; motionPaused: boolean; lowDataMode: boolean }) {
-  const reduceMotion = useReducedMotion();
-  const staticMotion = reduceMotion || motionPaused || lowDataMode;
-  const contentRef = useRef<HTMLDivElement>(null);
-
-  useFocusTrap(contentRef, {
-    isActive: open,
-    onEscape: () => onOpenChange(false),
-    initialFocusSelector: ".credential-preview-close",
-  });
-
-  if (!credential) return null;
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent ref={contentRef} className="credential-preview-dialog max-h-[min(44rem,calc(100svh-2rem))] overflow-y-auto rounded-none border-white/15 bg-[#0b0912] p-0 text-[#f4f0ff] shadow-[0_28px_100px_rgba(0,0,0,.62)] sm:max-w-2xl" showCloseButton={false}>
-        <div className="credential-preview-shell">
-          <div className={`credential-preview-reel ${staticMotion ? "is-static" : ""}`} aria-hidden="true">
-            <span className="credential-preview-grid" />
-            <span className="credential-preview-radius radius-one" />
-            <span className="credential-preview-radius radius-two" />
-            <span className="credential-preview-radius radius-three" />
-            <span className="credential-preview-axis axis-one" />
-            <span className="credential-preview-axis axis-two" />
-            <span className="credential-preview-orbit one" />
-            <span className="credential-preview-orbit two" />
-            <span className="credential-preview-accretion" />
-            <span className="credential-preview-inner-currents"><i /><i /><i /></span>
-            <span className="credential-preview-spark-field"><i className="spark-one" /><i className="spark-two" /><i className="spark-three" /><i className="spark-four" /><i className="spark-five" /><i className="spark-six" /></span>
-            <span className="credential-preview-pulse-ring" />
-            <span className="credential-preview-horizon" />
-            <span className="credential-preview-core" />
-            <span className="credential-preview-scan" />
-            <span className="credential-preview-stamp">SMP / EVENT HORIZON</span>
-          </div>
-          <div className="credential-preview-copy">
-            <div className="flex items-start justify-between gap-4">
-              <p className="label">Credential / preview</p>
-              <div className="flex items-center gap-2">
-                <span className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] text-white/40"><kbd className="px-1.5 py-0.5 rounded bg-white/10 border border-white/15 text-white/60">Esc</kbd></span>
-                <button type="button" className="credential-preview-close" onClick={() => onOpenChange(false)} aria-label="Close credential preview (Esc)"><X size={16} /></button>
-              </div>
-            </div>
-            <DialogTitle className="display mt-5 max-w-[16ch] text-3xl leading-[.94] text-white sm:text-5xl">{credential.title}</DialogTitle>
-            <DialogDescription className="mt-4 max-w-md text-sm leading-6 text-[#c8c0d8]">A focused record preview for {credential.issuer}, highlighting the learning signal represented in this portfolio.</DialogDescription>
-            <dl className="credential-preview-metadata">
-              <div><dt>Issuer</dt><dd>{credential.issuer}</dd></div>
-              <div><dt>Record</dt><dd>{credential.meta}</dd></div>
-              <div><dt>Focus</dt><dd>{credential.focus}</dd></div>
-            </dl>
-            <div className="credential-preview-note">
-              <span className="signal-dot" aria-hidden="true" />
-              <p><b>{credential.theme}</b><br />Official verification can be added here when its credential-specific link is available.</p>
-            </div>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function AIContentStudioDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const contentRef = useRef<HTMLDivElement>(null);
-
-  useFocusTrap(contentRef, {
-    isActive: open,
-    onEscape: () => onOpenChange(false),
-    initialFocusSelector: ".credential-preview-close",
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent ref={contentRef} className="max-h-[min(48rem,calc(100svh-2rem))] overflow-y-auto rounded-none border-white/15 bg-[#0b0912] p-0 text-[#f4f0ff] shadow-[0_28px_100px_rgba(0,0,0,.62)] sm:max-w-4xl" showCloseButton={false}>
-        <div className="ai-studio-dialog">
-          <div className="ai-studio-dialog-visual" aria-hidden="true">
-            <LazyProjectImage src="/images/ai-content-studio-showcase_e194be53.jpg" alt="" enabled={open} rootMargin="160px 0px" />
-            <span>Studio / 03</span>
-          </div>
-          <div className="p-6 sm:p-9">
-            <div className="flex items-start justify-between gap-5">
-              <div>
-                <p className="label text-violet-200">Project / Showcase only</p>
-                <DialogTitle className="display mt-4 max-w-[18ch] text-3xl leading-[.94] text-white sm:text-5xl">{aiContentStudio.title}</DialogTitle>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] text-white/40"><kbd className="px-1.5 py-0.5 rounded bg-white/10 border border-white/15 text-white/60">Esc</kbd></span>
-                <button type="button" className="credential-preview-close shrink-0" onClick={() => onOpenChange(false)} aria-label="Close project details (Esc)"><X size={16} /></button>
-              </div>
-            </div>
-            <DialogDescription className="mt-5 max-w-3xl text-sm leading-6 text-[#c8c0d8]">{aiContentStudio.description}</DialogDescription>
-            <CyberTypingDescription text={aiContentStudio.description} highlights={["Python", "continuous cloud operation", "vertical Shorts", "multilingual metadata", "operational risk"]} tone="violet" promptLabel="sys.brief_stream" speed={10} />
-            <dl className="ai-studio-summary">
-              <div><dt>Category</dt><dd>{aiContentStudio.category}</dd></div>
-              <div><dt>Status</dt><dd>{aiContentStudio.status}</dd></div>
-              <div><dt>Role</dt><dd>{aiContentStudio.role}</dd></div>
-            </dl>
-            <section className="ai-studio-detail-section"><p className="label">Problem solved</p><p>{aiContentStudio.problem}</p></section>
-            <section className="ai-studio-detail-section"><p className="label">Main features</p><ul className="ai-studio-feature-list">{aiContentStudio.features.map((feature) => <li key={feature}><CircleCheckBig size={14} aria-hidden="true" /><span>{feature}</span></li>)}</ul></section>
-            <section className="ai-studio-detail-section"><p className="label">Technical highlights</p><ul className="ai-studio-feature-list">{aiContentStudio.highlights.map((highlight) => <li key={highlight}><span className="ai-studio-bullet" aria-hidden="true" /><span>{highlight}</span></li>)}</ul></section>
-            <section className="ai-studio-detail-section"><p className="label">Technology stack</p><div className="ai-studio-stack-grid">{aiContentStudio.stack.map((group) => <div key={group.label}><b>{group.label}</b><p>{group.values.join(" · ")}</p></div>)}</div></section>
-            <section className="ai-studio-detail-section"><p className="label">Tags</p><div className="ai-studio-tags">{aiContentStudio.tags.map((tag) => <span key={tag}>{tag}</span>)}</div></section>
-            <p className="ai-studio-showcase-note"><span className="signal-dot" aria-hidden="true" />This is a portfolio showcase. No source repository, View Code, or public demo link is listed.</p>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function PolurCharmDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const contentRef = useRef<HTMLDivElement>(null);
-
-  useFocusTrap(contentRef, {
-    isActive: open,
-    onEscape: () => onOpenChange(false),
-    initialFocusSelector: ".credential-preview-close",
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent ref={contentRef} className="max-h-[min(48rem,calc(100svh-2rem))] overflow-y-auto rounded-none border-white/15 bg-[#0b0912] p-0 text-[#f4f0ff] shadow-[0_28px_100px_rgba(0,0,0,.62)] sm:max-w-4xl" showCloseButton={false}>
-        <div className="ai-studio-dialog polur-charm-dialog">
-          <div className="ai-studio-dialog-visual" aria-hidden="true">
-            <LazyProjectImage src="/images/polur-charm-portfolio-art_ee154405.jpg" alt="" enabled={open} rootMargin="160px 0px" />
-            <span>Polur / 04</span>
-          </div>
-          <div className="p-6 sm:p-9">
-            <div className="flex items-start justify-between gap-5">
-              <div>
-                <p className="label text-cyan-100">Project / Active</p>
-                <DialogTitle className="display mt-4 max-w-[18ch] text-3xl leading-[.94] text-white sm:text-5xl">{polurCharm.title}</DialogTitle>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] text-white/40"><kbd className="px-1.5 py-0.5 rounded bg-white/10 border border-white/15 text-white/60">Esc</kbd></span>
-                <button type="button" className="credential-preview-close shrink-0" onClick={() => onOpenChange(false)} aria-label="Close Polur Charm project details (Esc)"><X size={16} /></button>
-              </div>
-            </div>
-            <DialogDescription className="mt-5 max-w-3xl text-sm leading-6 text-[#c8c0d8]">{polurCharm.description}</DialogDescription>
-            <CyberTypingDescription text={polurCharm.description} highlights={["interactive bilingual digital tourism", "civic discovery platform", "Polur, Parvathamalai"]} tone="cyan" promptLabel="sys.civic_stream" speed={10} />
-            <dl className="ai-studio-summary polur-charm-summary">
-              <div><dt>Category</dt><dd>{polurCharm.category}</dd></div>
-              <div><dt>Status</dt><dd>{polurCharm.status}</dd></div>
-              <div><dt>Role</dt><dd>{polurCharm.role}</dd></div>
-            </dl>
-            <section className="ai-studio-detail-section"><p className="label">Problem solved</p><p>{polurCharm.problem}</p></section>
-            <section className="ai-studio-detail-section"><p className="label">Main features</p><ul className="ai-studio-feature-list">{polurCharm.features.map((feature) => <li key={feature}><CircleCheckBig size={14} aria-hidden="true" /><span>{feature}</span></li>)}</ul></section>
-            <section className="ai-studio-detail-section"><p className="label">Technical highlights</p><ul className="ai-studio-feature-list">{polurCharm.highlights.map((highlight) => <li key={highlight}><span className="ai-studio-bullet" aria-hidden="true" /><span>{highlight}</span></li>)}</ul></section>
-            <section className="ai-studio-detail-section"><p className="label">Technology stack</p><div className="ai-studio-stack-grid">{polurCharm.stack.map((group) => <div key={group.label}><b>{group.label}</b><p>{group.values.join(" · ")}</p></div>)}</div></section>
-            <section className="ai-studio-detail-section"><p className="label">Tags</p><div className="ai-studio-tags">{polurCharm.tags.map((tag) => <span key={tag}>{tag}</span>)}</div></section>
-            <div className="polur-charm-dialog-actions">
-              <a href="https://polurcharm.com" target="_blank" rel="noopener noreferrer">Visit live site <ArrowUpRight size={15} /></a>
-              <a href="https://github.com/gokuuchihatamil/polur-charm" target="_blank" rel="noopener noreferrer">Open repository <Github size={15} /></a>
-            </div>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function CollectionDialogAperture({ staticMotion }: { staticMotion: boolean }) {
-  return <span className={`collection-dialog-aperture ${staticMotion ? "is-static" : ""}`} aria-hidden="true"><i /><i /><i /></span>;
-}
-
-/* Obsidian Studio Smart Aroma detail: quiet, evidence-led control loop that only appears inside the matching project brief. */
-function SmartAromaWorkflowLoop({ staticMotion }: { staticMotion: boolean }) {
-  return <section className={`smart-aroma-workflow ${staticMotion ? "is-static" : ""}`} aria-labelledby="smart-aroma-workflow-title"><div className="smart-aroma-workflow-head"><p className="label" id="smart-aroma-workflow-title">Diffusion control loop</p><span><i aria-hidden="true" />Adaptive output</span></div><div className="smart-aroma-workflow-track"><span className="smart-aroma-workflow-packet" aria-hidden="true"><i /></span><ol><li><span>01</span><div><b>Sense</b><em>Temp + humidity</em></div></li><li><span>02</span><div><b>Interpret</b><em>Fuzzy Logic</em></div></li><li><span>03</span><div><b>Diffuse</b><em>Adaptive output</em></div></li></ol></div><p className="smart-aroma-workflow-note">A compact visual loop of the prototype’s sensor-to-output control sequence.</p></section>;
-}
-
-function SmartAromaWorkflowPortal({ project, loading, motionPaused }: { project: CollectionProject | null; loading: boolean; motionPaused: boolean }) {
-  const [target, setTarget] = useState<HTMLDivElement | null>(null);
-  const reduceMotion = useReducedMotion();
-  useEffect(() => {
-    if (!project || loading || project.id !== "smart-aroma-diffuser") {
-      setTarget(null);
-      return;
-    }
-    const frame = window.requestAnimationFrame(() => setTarget(document.querySelector<HTMLDivElement>(".collection-dialog-copy .collection-detail-section:nth-of-type(2)")));
-    return () => window.cancelAnimationFrame(frame);
-  }, [loading, project]);
-  if (!target || !project || project.id !== "smart-aroma-diffuser" || loading) return null;
-  return createPortal(<SmartAromaWorkflowLoop staticMotion={motionPaused || Boolean(reduceMotion)} />, target);
-}
-
-function ProjectCollectionDialogBase({ project, loading, onOpenChange: onProjectOpenChange, onCloseAutoFocus, motionPaused }: { project: CollectionProject | null; loading: boolean; onOpenChange: (open: boolean) => void; onCloseAutoFocus: () => void; motionPaused: boolean }) {
-  const [dialogImageReady, setDialogImageReady] = useState(false);
-  const [dialogOpen, setDialogOpen] = useState(Boolean(project));
-  const [isClosing, setIsClosing] = useState(false);
-  const onProjectOpenChangeRef = useRef(onProjectOpenChange);
-  const reduceMotion = useReducedMotion();
-  const staticMotion = reduceMotion || motionPaused;
-  const dialogContentRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    onProjectOpenChangeRef.current = onProjectOpenChange;
-  }, [onProjectOpenChange]);
-
-  useEffect(() => {
-    if (project) {
-      setDialogOpen(true);
-      setIsClosing(false);
-    }
-  }, [project]);
-
-  const onOpenChange = useCallback((open: boolean) => {
-    if (open) {
-      setIsClosing(false);
-      setDialogOpen(true);
-      return;
-    }
-    if (staticMotion) setDialogOpen(false);
-    else setIsClosing(true);
-    onProjectOpenChangeRef.current(false);
-  }, [staticMotion]);
-
-  const handleBackToCollection = useCallback(() => {
-    document.getElementById("project-collection")?.scrollIntoView({ behavior: staticMotion ? "auto" : "smooth", block: "start" });
-    onOpenChange(false);
-  }, [onOpenChange, staticMotion]);
-
-  const projectIndex = project ? projectCollection.findIndex((entry) => entry.id === project.id) : -1;
-  const previousProject = projectIndex > 0 ? projectCollection[projectIndex - 1] : null;
-  const nextProject = projectIndex >= 0 && projectIndex < projectCollection.length - 1 ? projectCollection[projectIndex + 1] : null;
-  const navigateTo = useCallback((index: number) => {
-    document.querySelector<HTMLButtonElement>(`.collection-card-${index + 1}`)?.click();
-  }, []);
-
-  // Traps focus inside the dialog, handles Esc key to close, and ArrowLeft/ArrowRight to switch projects
-  useFocusTrap(dialogContentRef, {
-    isActive: Boolean(project),
-    onEscape: () => onOpenChange(false),
-    onArrowLeft: () => {
-      if (previousProject) navigateTo(projectIndex - 1);
-    },
-    onArrowRight: () => {
-      if (nextProject) navigateTo(projectIndex + 1);
-    },
-    initialFocusSelector: ".credential-preview-close, .collection-dialog-breadcrumb button",
-  });
-
-  const Dialog = useMemo(() => ({ children }: { children: ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void }) => <DialogRoot open={dialogOpen} onOpenChange={onOpenChange}>{children}</DialogRoot>, [dialogOpen, onOpenChange]);
-
-  useEffect(() => {
-    if (!project) return;
-    setDialogImageReady(false);
-    const priorityImage = new Image();
-    priorityImage.decoding = "async";
-    priorityImage.src = project.image;
-    priorityImage.decode?.().then(() => setDialogImageReady(true)).catch(() => setDialogImageReady(true));
-    return () => {
-      priorityImage.onload = null;
-      priorityImage.onerror = null;
-    };
-  }, [project]);
-
-  if (!project) return null;
-  if (loading) return (
-    <Dialog open={Boolean(project)} onOpenChange={onOpenChange}>
-      <DialogContent ref={dialogContentRef} className={`collection-dialog collection-dialog-loading-shell ${isClosing ? "is-closing" : ""} ${staticMotion ? "is-static" : ""} rounded-none border-white/15 bg-[#0b0912] p-0 text-[#f4f0ff] shadow-[0_28px_100px_rgba(0,0,0,.62)] sm:max-w-4xl`} showCloseButton={false} onCloseAutoFocus={(event) => { event.preventDefault(); onCloseAutoFocus(); }}>
-        <CollectionDialogAperture staticMotion={staticMotion} />
-        <DialogTitle className="sr-only">Loading {project.title}</DialogTitle>
-        <DialogDescription className="sr-only">Preparing project collection details.</DialogDescription>
-        <div className="collection-dialog-loader" role="status" aria-live="polite">
-          <img className={`collection-dialog-loader-image ${dialogImageReady ? "is-ready" : ""}`} src={project.image} alt="" aria-hidden="true" fetchPriority="high" decoding="async" />
-          <div className="collection-dialog-loader-orbit"><Spinner className="size-7 text-violet-200" /></div>
-          <p className="label text-violet-200">Aligning project signal</p>
-          <span>Preparing {project.title}</span>
-          <div className="collection-loader-progress" aria-hidden="true"><i /></div>
-        </div>
-        <div className="absolute top-4 right-4 flex items-center gap-2">
-          <span className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] text-white/40"><kbd className="px-1.5 py-0.5 rounded bg-white/10 border border-white/15 text-white/60">Esc</kbd></span>
-          <button type="button" className="credential-preview-close collection-dialog-loader-close static" onClick={() => onOpenChange(false)} aria-label="Close project collection details (Esc)"><X size={16} /></button>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-
-  return (
-    <Dialog open={Boolean(project)} onOpenChange={onOpenChange}>
-      <DialogContent ref={dialogContentRef} className={`collection-dialog ${isClosing ? "is-closing" : ""} ${staticMotion ? "is-static" : ""} max-h-[min(48rem,calc(100svh-2rem))] overflow-y-auto rounded-none border-white/15 bg-[#0b0912] p-0 text-[#f4f0ff] shadow-[0_28px_100px_rgba(0,0,0,.62)] sm:max-w-4xl`} showCloseButton={false} onCloseAutoFocus={(event) => { event.preventDefault(); onCloseAutoFocus(); }}>
-        <div className="collection-dialog-shell">
-          <div className={`collection-dialog-visual ${dialogImageReady ? "is-image-ready" : ""}`} aria-hidden="true">
-            <img src={project.image} alt="" fetchPriority="high" decoding="async" onLoad={() => setDialogImageReady(true)} onError={() => setDialogImageReady(true)} />
-            <span>Collection / {String(projectCollection.findIndex((entry) => entry.id === project.id) + 1).padStart(2, "0")}</span>
-          </div>
-          <div className="collection-dialog-copy">
-            <div className="flex items-start justify-between gap-5">
-              <div>
-                <nav className="collection-dialog-breadcrumb" aria-label="Project Collection breadcrumb">
-                  <button type="button" onClick={handleBackToCollection} aria-label="Close project details and return to Project Collection">
-                    <ChevronLeft size={13} aria-hidden="true" />
-                    <span>Back to collection</span>
-                  </button>
-                </nav>
-                <p className="label text-violet-200">Project collection</p>
-                <DialogTitle className="display mt-4 max-w-[18ch] text-3xl leading-[.94] text-white sm:text-5xl">{project.title}</DialogTitle>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                <span className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] text-white/40"><kbd className="px-1.5 py-0.5 rounded bg-white/10 border border-white/15 text-white/60">Esc</kbd></span>
-                <button type="button" className="credential-preview-close shrink-0" onClick={() => onOpenChange(false)} aria-label="Close project collection details (Esc)"><X size={16} /></button>
-              </div>
-            </div>
-            <DialogDescription className="mt-5 max-w-3xl text-sm leading-6 text-[#d3cbdf]">{project.tagline}</DialogDescription>
-            <p className="mt-5 text-sm leading-6 text-[#bcb4ca]">{project.description}</p>
-            <dl className="collection-dialog-summary">
-              <div><dt>Category</dt><dd>{project.category}</dd></div>
-              <div><dt>Status</dt><dd>{project.status}</dd></div>
-              <div><dt>{"role" in project ? "Role" : "Context"}</dt><dd>{"role" in project ? project.role : "context" in project ? project.context : "Project collection"}</dd></div>
-            </dl>
-            <section className="collection-detail-section"><p className="label">Problem solved</p><p>{project.problem}</p></section>
-            <section className="collection-detail-section"><p className="label">Main features</p><ul>{project.features.map((feature) => <li key={feature}><CircleCheckBig size={14} aria-hidden="true" /><span>{feature}</span></li>)}</ul></section>
-            <section className="collection-detail-section"><p className="label">Technologies & skills</p><div className="collection-tech-list">{project.technologies.map((technology) => <span key={technology}>{technology}</span>)}</div></section>
-            {"results" in project ? <section className="collection-detail-section"><p className="label">Important results</p><ul>{project.results.map((result) => <li key={result}><span className="ai-studio-bullet" aria-hidden="true" /><span>{result}</span></li>)}</ul></section> : null}
-            <section className="collection-detail-section"><p className="label">Tags</p><div className="collection-tag-list">{project.tags.map((tag) => <span key={tag}>{tag}</span>)}</div></section>
-            {"liveUrl" in project ? <a className="collection-live-demo" href={project.liveUrl} target="_blank" rel="noopener noreferrer">Live demo <ArrowUpRight size={15} /></a> : null}
-            <p className="collection-security-note"><span className="signal-dot" aria-hidden="true" />This collection entry does not expose source code or repository links.</p>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function CollectionDialogNavigator({ project, loading }: { project: CollectionProject | null; loading: boolean }) {
-  const [target, setTarget] = useState<HTMLDivElement | null>(null);
-  useEffect(() => {
-    if (!project || loading) {
-      setTarget(null);
-      return;
-    }
-    const frame = window.requestAnimationFrame(() => setTarget(document.querySelector<HTMLDivElement>(".collection-dialog-copy > .flex")));
-    return () => window.cancelAnimationFrame(frame);
-  }, [loading, project]);
-
-  if (!project || !target) return null;
-  const projectIndex = projectCollection.findIndex((entry) => entry.id === project.id);
-  const previousProject = projectCollection[projectIndex - 1];
-  const nextProject = projectCollection[projectIndex + 1];
-  const navigateTo = (index: number) => document.querySelector<HTMLButtonElement>(`.collection-card-${index + 1}`)?.click();
-
-  return createPortal(
-    <nav className="collection-dialog-nav" aria-label="Project Collection navigation">
-      <button type="button" onClick={() => navigateTo(projectIndex - 1)} disabled={!previousProject} aria-label={previousProject ? `Previous project: ${previousProject.title} (Shortcut: Left Arrow)` : "No previous project"}>
-        <ChevronLeft size={15} aria-hidden="true" />
-        <span>Previous</span>
-        <kbd className="hidden sm:inline-block ml-1 font-mono text-[9px] px-1 py-0.5 rounded bg-white/10 text-violet-300/80 border border-white/10" aria-hidden="true">←</kbd>
-      </button>
-      <p aria-live="polite"><span>Project</span> {String(projectIndex + 1).padStart(2, "0")} <i>/</i> {String(projectCollection.length).padStart(2, "0")}</p>
-      <button type="button" onClick={() => navigateTo(projectIndex + 1)} disabled={!nextProject} aria-label={nextProject ? `Next project: ${nextProject.title} (Shortcut: Right Arrow)` : "No next project"}>
-        <kbd className="hidden sm:inline-block mr-1 font-mono text-[9px] px-1 py-0.5 rounded bg-white/10 text-violet-300/80 border border-white/10" aria-hidden="true">→</kbd>
-        <span>Next</span>
-        <ChevronRight size={15} aria-hidden="true" />
-      </button>
-    </nav>,
-    target,
-  );
-}
-
-function ProjectCollectionDialog({ project, loading, onOpenChange, onCloseAutoFocus, motionPaused }: { project: CollectionProject | null; loading: boolean; onOpenChange: (open: boolean) => void; onCloseAutoFocus: () => void; motionPaused: boolean }) {
-  return <><ProjectCollectionDialogBase project={project} loading={loading} onOpenChange={onOpenChange} onCloseAutoFocus={onCloseAutoFocus} motionPaused={motionPaused} /><CollectionDialogNavigator project={project} loading={loading} /><SmartAromaWorkflowPortal project={project} loading={loading} motionPaused={motionPaused} /></>;
-}
-
 export default function Home() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [active, setActive] = useState("about");
@@ -1816,10 +1573,16 @@ export default function Home() {
   const [contactFocused, setContactFocused] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(false);
   const copyEmailTimeoutRef = useRef<number | null>(null);
+  const [copiedDraft, setCopiedDraft] = useState(false);
+  const copyDraftTimeoutRef = useRef<number | null>(null);
+  const contactFormRef = useRef<HTMLFormElement>(null);
   const [contactMessage, setContactMessage] = useState("");
   const [comparisonOpen, setComparisonOpen] = useState(false);
+  const [attackStudyOpen, setAttackStudyOpen] = useState(false);
+  const [deliveryStudyOpen, setDeliveryStudyOpen] = useState(false);
   const [aiContentStudioOpen, setAiContentStudioOpen] = useState(false);
   const [polurCharmOpen, setPolurCharmOpen] = useState(false);
+  const [sharePreviewOpen, setSharePreviewOpen] = useState(false);
   const [selectedCredential, setSelectedCredential] = useState<typeof certifications[number] | null>(null);
   const [activeCollectionProject, setActiveCollectionProject] = useState<CollectionProject | null>(null);
   const [collectionDialogLoading, setCollectionDialogLoading] = useState(false);
@@ -1832,9 +1595,16 @@ export default function Home() {
   const [isTouchMobile, setIsTouchMobile] = useState(false);
   const [isMidRangeDevice, setIsMidRangeDevice] = useState(false);
 
-  const handleSkillProofClick = useCallback((targetId?: string) => {
+  const handleSkillProofClick = useCallback((targetId?: string, skillName?: string, projectName?: string) => {
     if (!targetId) return;
     scrollToSection(targetId);
+
+    if (skillName && projectName) {
+      toast.info(`Evidence: ${skillName}`, {
+        description: `Jumping to ${projectName}`,
+        duration: 2600,
+      });
+    }
 
     const targetEl = document.getElementById(targetId);
     if (targetEl) {
@@ -1890,6 +1660,10 @@ export default function Home() {
 
   const heroVideoRef = useRef<HTMLVideoElement>(null);
   const headerRef = useRef<HTMLElement>(null);
+  const sealWrapRef = useRef<HTMLSpanElement>(null);
+  const monogramHaloRef = useRef<HTMLSpanElement>(null);
+  const navDividerRef = useRef<HTMLSpanElement>(null);
+  const mobileDockRef = useRef<HTMLDivElement>(null);
   const sectionGlintRef = useRef<HTMLElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
   const projectFinderRef = useRef<HTMLSpanElement>(null);
@@ -1899,6 +1673,7 @@ export default function Home() {
   const collectionDialogTriggerIndex = useRef<number | null>(null);
   const collectionCardRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const collectionOpeningTimer = useRef<number | null>(null);
+  const collectionCloseTimer = useRef<number | null>(null);
   const mobileCollectionScrollLeft = useRef(0);
   const mobileCollectionTouchStart = useRef<{ x: number; y: number; time: number; index: number; triggered: boolean } | null>(null);
   const activeOrbitPreview = motionPaused || reduceMotion || lowDataMode ? null : orbitSelectorPreview;
@@ -1963,11 +1738,16 @@ export default function Home() {
 
   useEffect(() => () => {
     if (collectionOpeningTimer.current !== null) window.clearTimeout(collectionOpeningTimer.current);
+    if (collectionCloseTimer.current !== null) window.clearTimeout(collectionCloseTimer.current);
   }, []);
 
   const openCollectionProject = (project: CollectionProject, index: number) => {
     collectionDialogTriggerIndex.current = index + 1;
     setCollectionFocus(index);
+    if (collectionCloseTimer.current !== null) {
+      window.clearTimeout(collectionCloseTimer.current);
+      collectionCloseTimer.current = null;
+    }
     if (collectionOpeningTimer.current !== null) window.clearTimeout(collectionOpeningTimer.current);
     if (reduceMotion || motionPaused || lowDataMode) {
       setCollectionOpeningIndex(null);
@@ -2010,6 +1790,22 @@ export default function Home() {
           }, 30);
           return;
         }
+        if (attackStudyOpen) {
+          event.preventDefault();
+          setAttackStudyOpen(false);
+          window.setTimeout(() => {
+            document.getElementById("attack-study")?.focus();
+          }, 30);
+          return;
+        }
+        if (deliveryStudyOpen) {
+          event.preventDefault();
+          setDeliveryStudyOpen(false);
+          window.setTimeout(() => {
+            document.getElementById("delivery-study")?.focus();
+          }, 30);
+          return;
+        }
         if (aiContentStudioOpen) {
           event.preventDefault();
           setAiContentStudioOpen(false);
@@ -2045,7 +1841,7 @@ export default function Home() {
     };
     window.addEventListener("keydown", handleGlobalEscape);
     return () => window.removeEventListener("keydown", handleGlobalEscape);
-  }, [activeCollectionProject, aiContentStudioOpen, polurCharmOpen, selectedCredential, recruiterOpen, recruiterReviewOpen]);
+  }, [activeCollectionProject, attackStudyOpen, deliveryStudyOpen, aiContentStudioOpen, polurCharmOpen, selectedCredential, recruiterOpen, recruiterReviewOpen]);
 
   // Keyboard navigation for Project Collection cards (ArrowLeft, ArrowRight, ArrowUp, ArrowDown, Home, End)
   const handleCollectionCardKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -2133,9 +1929,9 @@ export default function Home() {
         } else if (projectId === "polur-charm") {
           setPolurCharmOpen(true);
         } else if (projectId === "attack-study") {
-          setOpenCaseSignal((current) => current === "attack-study" ? null : "attack-study");
+          setAttackStudyOpen(true);
         } else if (projectId === "delivery-study") {
-          setOpenCaseSignal((current) => current === "delivery-study" ? null : "delivery-study");
+          setDeliveryStudyOpen(true);
         }
       }
     }
@@ -2147,7 +1943,6 @@ export default function Home() {
   // On mobile and low-end devices, cards decode sequentially one-by-one to prevent GPU texture upload spikes.
   const collectionSectionRef = useRef<HTMLElement>(null);
   const [collectionInView, setCollectionInView] = useState(false);
-  const [collectionDecodeCursor, setCollectionDecodeCursor] = useState(0);
 
   useEffect(() => {
     if (collectionInView) return;
@@ -2166,37 +1961,12 @@ export default function Home() {
           observer.disconnect();
         }
       },
-      { rootMargin: "200px 0px", threshold: 0.01 },
+      { rootMargin: "600px 0px", threshold: 0.01 },
     );
 
     observer.observe(section);
     return () => observer.disconnect();
   }, [collectionInView]);
-
-  // Sequential one-by-one card decoding on mobile and low-end devices:
-  // Desktop high-spec unlocks all 4 immediately; mobile/low-end advances one card at a time.
-  useEffect(() => {
-    if (!collectionInView) return;
-    if (!isTouchMobile && !isMidRangeDevice) {
-      setCollectionDecodeCursor(projectCollection.length - 1);
-      return;
-    }
-    if (collectionDecodeCursor >= projectCollection.length - 1) return;
-    const stepTimer = window.setTimeout(() => {
-      setCollectionDecodeCursor((current) =>
-        Math.min(projectCollection.length - 1, current + 1),
-      );
-    }, 140);
-    return () => window.clearTimeout(stepTimer);
-  }, [collectionDecodeCursor, collectionInView, isMidRangeDevice, isTouchMobile]);
-
-  const advanceCollectionDecodeCursor = useCallback((cardIndex: number) => {
-    setCollectionDecodeCursor((current) =>
-      cardIndex >= current
-        ? Math.min(projectCollection.length - 1, cardIndex + 1)
-        : current,
-    );
-  }, []);
 
   useEffect(() => {
     if (!collectionInView) return;
@@ -2269,7 +2039,7 @@ export default function Home() {
   }, []);
 
   // Viewport-gated playback for Section 02 Black Hole video: plays when in viewport, pauses when scrolled offscreen
-  const isVideoInViewRef = useRef(true);
+  const isVideoInViewRef = useRef(false);
   useEffect(() => {
     const video = heroVideoRef.current;
     if (!video) return;
@@ -2316,12 +2086,16 @@ export default function Home() {
     let lastProgress = -1;
     let lastTimelineProgress = -1;
     let timelineElement: HTMLElement | null = document.querySelector<HTMLElement>("#experience .timeline-list");
+    let reelElement: HTMLElement | null = document.querySelector<HTMLElement>(".reel");
+    let contactElement: HTMLElement | null = document.getElementById("contact");
 
     const metrics = {
       maxScroll: 1,
       viewportHeight: window.innerHeight || 1,
       timelineTop: 0,
       timelineHeight: 0,
+      reelBottom: 680,
+      contactTop: 99999,
     };
 
     const measureLayoutMetrics = () => {
@@ -2336,6 +2110,20 @@ export default function Home() {
         metrics.timelineTop = rect.top + scrollY;
         metrics.timelineHeight = rect.height;
       }
+      if (!reelElement) {
+        reelElement = document.querySelector<HTMLElement>(".reel");
+      }
+      if (reelElement) {
+        const rect = reelElement.getBoundingClientRect();
+        metrics.reelBottom = rect.bottom + scrollY;
+      }
+      if (!contactElement) {
+        contactElement = document.getElementById("contact");
+      }
+      if (contactElement) {
+        const rect = contactElement.getBoundingClientRect();
+        metrics.contactTop = rect.top + scrollY;
+      }
       // Invalidate pointer hover caches when layout shifts
       hoveredProjectRectRef.current = null;
       hoveredTileRectRef.current = null;
@@ -2343,6 +2131,7 @@ export default function Home() {
     };
 
     let lastScrolledState = false;
+    let lastDockVisibleState = false;
     let resizeDebounceTimer: number | null = null;
 
     const applyScrollFrame = () => {
@@ -2353,21 +2142,37 @@ export default function Home() {
         headerRef.current?.classList.toggle("is-scrolled", nextScrolled);
       }
 
+      // Show mobile dock only after scrolling past the Hero + .reel ticker, and hide before #contact / footer
+      const pastHeroAndTicker = scrollY > Math.max(380, metrics.reelBottom - metrics.viewportHeight * 0.25);
+      const beforeContactZone = scrollY + metrics.viewportHeight < metrics.contactTop + 120;
+      const nextDockVisible = pastHeroAndTicker && beforeContactZone;
+      if (nextDockVisible !== lastDockVisibleState) {
+        lastDockVisibleState = nextDockVisible;
+        mobileDockRef.current?.classList.toggle("is-dock-visible", nextDockVisible);
+      }
+
       // Invalidate pointer hover caches on scroll so next pointermove re-caches cleanly
       hoveredProjectRectRef.current = null;
       hoveredTileRectRef.current = null;
       workSectionRectRef.current = null;
 
-      // 1. Header Monogram Seal & Divider Progress
+      // 1. Header Monogram Seal & Divider Progress (direct leaf updates to avoid invalidating the sticky backdrop-filter header)
       const progress = metrics.maxScroll > 0 ? Math.min(100, Math.max(0, (scrollY / metrics.maxScroll) * 100)) : 0;
       if (Math.abs(progress - lastProgress) > 0.3) {
         lastProgress = progress;
         const sealOpacity = Math.max(0.74, 1 - progress * 0.0026).toFixed(3);
         const sealRot = Math.min(18, progress * 0.18).toFixed(2);
         const dividerRot = (Math.min(18, progress * 0.18) * 0.34).toFixed(2);
-        document.documentElement.style.setProperty("--seal-scroll-opacity", sealOpacity);
-        document.documentElement.style.setProperty("--seal-orbit-rot", `${sealRot}deg`);
-        document.documentElement.style.setProperty("--divider-rot", `${dividerRot}deg`);
+        if (sealWrapRef.current) {
+          sealWrapRef.current.style.opacity = sealOpacity;
+        }
+        if (monogramHaloRef.current) {
+          monogramHaloRef.current.style.transform = `rotate(${sealRot}deg) translateZ(0)`;
+        }
+        if (navDividerRef.current) {
+          navDividerRef.current.style.opacity = sealOpacity;
+          navDividerRef.current.style.transform = `rotate(${dividerRot}deg) translateZ(0)`;
+        }
       }
 
       // 2. Section 04 Experience Timeline Reading Beam Progress
@@ -2464,10 +2269,6 @@ export default function Home() {
       scheduleCursorMove(event.clientX, event.clientY);
     };
 
-    const onMouseMove = (event: globalThis.MouseEvent) => {
-      scheduleCursorMove(event.clientX, event.clientY);
-    };
-
     const onPointerOver = (event: globalThis.PointerEvent) => {
       if (event.pointerType === "touch") return;
       pendingHoverTarget = event.target as HTMLElement | null;
@@ -2483,11 +2284,13 @@ export default function Home() {
       });
     };
 
+    const hasFinePointer = window.matchMedia("(pointer: fine)").matches;
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onResize, { passive: true });
-    window.addEventListener("pointermove", onPointer, { passive: true });
-    window.addEventListener("mousemove", onMouseMove, { passive: true });
-    document.addEventListener("pointerover", onPointerOver, { passive: true });
+    if (hasFinePointer) {
+      window.addEventListener("pointermove", onPointer, { passive: true });
+      document.addEventListener("pointerover", onPointerOver, { passive: true });
+    }
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -2510,7 +2313,6 @@ export default function Home() {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("pointermove", onPointer);
-      window.removeEventListener("mousemove", onMouseMove);
       document.removeEventListener("pointerover", onPointerOver);
       observer.disconnect();
     };
@@ -2524,7 +2326,7 @@ export default function Home() {
     if (!enabled) {
       document.querySelectorAll<HTMLElement>(".signal-button.is-magnetized").forEach(releaseSignalButtonMagnet);
     }
-  });
+  }, [reduceMotion, motionPaused, lowDataMode]);
 
   // Magnetic pull on signal buttons: a soft follow-light that nudges the button
   // toward the cursor while it is inside, then springs back on release.
@@ -2565,7 +2367,19 @@ export default function Home() {
     const onPointerMove = (event: PointerEvent) => {
       if (event.pointerType === "touch" || !magneticEnabledRef.current) return;
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      const button = (event.target as Element | null)?.closest?.<HTMLElement>(".signal-button") ?? null;
+      const target = event.target as Element | null;
+      if (!target) return;
+      // Fast path: skip closest() on non-interactive layout elements while supporting nested SVG/icon children inside buttons
+      const mayBeInsideButton =
+        Boolean(current) ||
+        target instanceof SVGElement ||
+        target.tagName === "BUTTON" ||
+        target.tagName === "A" ||
+        target.tagName === "SPAN" ||
+        target.classList?.contains("signal-button");
+      const button = mayBeInsideButton
+        ? (target.closest?.<HTMLElement>(".signal-button") ?? null)
+        : null;
       if (button) {
         if (current !== button || !cachedButtonRect) {
           if (current && current !== button) releaseSignalButtonMagnet(current);
@@ -2615,8 +2429,8 @@ export default function Home() {
       try {
         await navigator.clipboard.writeText(emailToCopy);
         copied = true;
-      } catch (err) {
-        console.warn("Clipboard API write failed, using fallback", err);
+      } catch {
+        // Fallback copy handled below
       }
     }
     if (!copied && typeof document !== "undefined") {
@@ -2631,16 +2445,23 @@ export default function Home() {
         tempTextarea.select();
         copied = document.execCommand("copy");
         document.body.removeChild(tempTextarea);
-      } catch (err) {
-        console.error("Fallback copy failed", err);
+      } catch {
+        copied = false;
       }
     }
 
     setCopiedEmail(true);
-    toast.success("Email copied to clipboard!", {
-      description: emailToCopy,
-      duration: 3500,
-    });
+    if (copied) {
+      toast.success("Email copied to clipboard", {
+        description: `${emailToCopy} · Ready to paste.`,
+        duration: 3500,
+      });
+    } else {
+      toast.info("Direct email address", {
+        description: emailToCopy,
+        duration: 4000,
+      });
+    }
 
     if (copyEmailTimeoutRef.current) {
       window.clearTimeout(copyEmailTimeoutRef.current);
@@ -2676,8 +2497,8 @@ export default function Home() {
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
-    toast.success("Contact card (.vcf) downloaded!", {
-      description: "Ready to save Manoj directly to your phone contacts.",
+    toast.success("Contact card (.vcf) saved", {
+      description: "S_Manoj_Prabhu.vcf ready for your address book.",
     });
   }
 
@@ -2691,7 +2512,80 @@ export default function Home() {
     const body = encodeURIComponent(`Name: ${name}\nEmail: ${email}\n\n${message}`);
     window.location.href = `mailto:manojprabhu0707@gmail.com?subject=${subject}&body=${body}`;
     setSent(true);
+    toast.success("Correspondence prepared", {
+      description: "Opening your email client with your drafted note to Manoj.",
+    });
   }
+
+  const handleCopyDraft = useCallback(async () => {
+    const form = contactFormRef.current;
+    const data = form ? new FormData(form) : null;
+    const name = String(data?.get("name") || "").trim().slice(0, 100);
+    const email = String(data?.get("email") || "").trim().slice(0, 100);
+    const message = (contactMessage || String(data?.get("message") || "")).trim().slice(0, 2000);
+
+    if (!name && !email && !message) {
+      toast.info("Nothing to copy yet", {
+        description: "Write a short message first, then copy the formatted draft.",
+      });
+      return;
+    }
+
+    const formattedDraft = [
+      "To: manojprabhu0707@gmail.com",
+      `Subject: Portfolio enquiry from ${name || "a visitor"}`,
+      "",
+      `Name: ${name || "Not provided"}`,
+      `Email: ${email || "Not provided"}`,
+      "",
+      message,
+    ].join("\n");
+
+    let copied = false;
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(formattedDraft);
+        copied = true;
+      } catch {
+        // Fallback below
+      }
+    }
+
+    if (!copied && typeof document !== "undefined") {
+      try {
+        const tempTextarea = document.createElement("textarea");
+        tempTextarea.value = formattedDraft;
+        tempTextarea.setAttribute("readonly", "");
+        tempTextarea.style.position = "fixed";
+        tempTextarea.style.opacity = "0";
+        tempTextarea.style.pointerEvents = "none";
+        document.body.appendChild(tempTextarea);
+        tempTextarea.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(tempTextarea);
+      } catch {
+        // Unable to copy programmatically
+      }
+    }
+
+    if (copied) {
+      setCopiedDraft(true);
+      toast.success("Message draft copied", {
+        description: "Paste directly into Gmail, Outlook, or any webmail app.",
+        duration: 3500,
+      });
+      if (copyDraftTimeoutRef.current) {
+        window.clearTimeout(copyDraftTimeoutRef.current);
+      }
+      copyDraftTimeoutRef.current = window.setTimeout(() => {
+        setCopiedDraft(false);
+      }, 2400);
+    } else {
+      toast.info("Copy manually", {
+        description: "Select your message and send it to manojprabhu0707@gmail.com.",
+      });
+    }
+  }, [contactMessage]);
 
   const tiltRafRef = useRef<number | null>(null);
   const glowRafRef = useRef<number | null>(null);
@@ -2702,6 +2596,8 @@ export default function Home() {
       if (tiltRafRef.current !== null) cancelAnimationFrame(tiltRafRef.current);
       if (glowRafRef.current !== null) cancelAnimationFrame(glowRafRef.current);
       if (finderRafRef.current !== null) cancelAnimationFrame(finderRafRef.current);
+      if (copyEmailTimeoutRef.current !== null) window.clearTimeout(copyEmailTimeoutRef.current);
+      if (copyDraftTimeoutRef.current !== null) window.clearTimeout(copyDraftTimeoutRef.current);
     };
   }, []);
 
@@ -2848,6 +2744,10 @@ export default function Home() {
     setRecruiterReviewStep(0);
     setRecruiterReviewOpen(true);
     scrollToSection(recruiterReviewSteps[0].id);
+    toast.info("Recruiter review path active", {
+      description: "4 guided checkpoints · Press Esc anytime to exit.",
+      duration: 3000,
+    });
   }
 
   function goToRecruiterReviewStep(nextStep: number) {
@@ -2945,12 +2845,12 @@ export default function Home() {
       <header ref={headerRef} className="nav-shell">
         <div className="container flex h-[5rem] items-center justify-between">
           <div className="flex items-center gap-5">
-            <button className="monogram-trigger flex items-center gap-3 text-left" onClick={() => { triggerMonogramRipple(); scrollToSection("top"); }} aria-label="Go to the top and reveal the MJ monogram" aria-describedby="mj-brand-tooltip">
-              <span className={`seal-wrap ${monogramRipple ? "is-rippling" : ""}`} style={{ opacity: "var(--seal-scroll-opacity, 1)" }}><span className="monogram-halo" aria-hidden="true" style={{ transform: "rotate(var(--seal-orbit-rot, 0deg))" }}><i className="monogram-halo-sweep" /><i ref={sectionGlintRef} className="monogram-section-glint" /><i key={`project-echo-${monogramProjectEcho || "idle"}`} className={`monogram-project-echo ${monogramProjectEcho ? `is-active ${openCaseSignal === "attack-study" || openCaseSignal === "polur-charm" ? "is-cyan" : "is-violet"}` : ""}`} /><span className={`monogram-selector-preview ${activeOrbitPreview ? `is-active ${activeOrbitPreview === "attack-study" || activeOrbitPreview === "polur-charm" ? "is-cyan" : "is-violet"}` : ""}`}><i className="monogram-selector-preview-cyan" /><i className="monogram-selector-preview-violet" /></span><b className="monogram-orbit-spark" /></span><span className="monogram-click-ripple" aria-hidden="true" /><img src="/images/smp-mj-monogram-clear-j_24fbf37a.png" alt="MJ monogram" decoding="async" data-critical="true" /></span>
+            <button type="button" className="monogram-trigger flex items-center gap-3 text-left" onClick={() => { triggerMonogramRipple(); scrollToSection("top"); }} aria-label="Go to the top and reveal the MJ monogram" aria-describedby="mj-brand-tooltip">
+              <span ref={sealWrapRef} className={`seal-wrap ${monogramRipple ? "is-rippling" : ""}`}><span ref={monogramHaloRef} className="monogram-halo" aria-hidden="true"><i className="monogram-halo-sweep" /><i ref={sectionGlintRef} className="monogram-section-glint" /><i key={`project-echo-${monogramProjectEcho || "idle"}`} className={`monogram-project-echo ${monogramProjectEcho ? `is-active ${openCaseSignal === "attack-study" || openCaseSignal === "polur-charm" ? "is-cyan" : "is-violet"}` : ""}`} /><span className={`monogram-selector-preview ${activeOrbitPreview ? `is-active ${activeOrbitPreview === "attack-study" || activeOrbitPreview === "polur-charm" ? "is-cyan" : "is-violet"}` : ""}`}><i className="monogram-selector-preview-cyan" /><i className="monogram-selector-preview-violet" /></span><b className="monogram-orbit-spark" /></span><span className="monogram-click-ripple" aria-hidden="true" /><img src="/images/smp-mj-monogram-clear-j_24fbf37a.png" alt="MJ monogram" decoding="async" data-critical="true" /></span>
               <span className="display text-[0.88rem] font-semibold tracking-[-0.04em] text-white">S MANOJ<br />PRABHU</span>
               <span id="mj-brand-tooltip" className="monogram-brand-tooltip" role="tooltip">MJ / Event horizon</span>
             </button>
-            <span className="monogram-nav-divider hidden lg:block" aria-hidden="true" style={{ opacity: "var(--seal-scroll-opacity, 1)", transform: "rotate(var(--divider-rot, 0deg))" }} />
+            <span ref={navDividerRef} className="monogram-nav-divider hidden lg:block" aria-hidden="true" />
           </div>
           <MagneticNav
             items={navItems}
@@ -2964,8 +2864,9 @@ export default function Home() {
           </div>
           <button
             id="mobile-nav-trigger"
-            className="icon-button md:hidden"
-            onClick={() => setMobileOpen(!mobileOpen)}
+            type="button"
+            className="icon-button lg:hidden"
+            onClick={() => setMobileOpen((open) => !open)}
             aria-label={mobileOpen ? "Close navigation" : "Open navigation"}
             aria-expanded={mobileOpen}
           >
@@ -2975,16 +2876,21 @@ export default function Home() {
       </header>
 
       {/* Slide-out Mobile Navigation Drawer */}
-      <MobileNavDrawer
-        isOpen={mobileOpen}
-        onClose={() => setMobileOpen(false)}
-        navItems={navItems}
-        activeSection={active}
-        onSelectSection={scrollToSection}
-        onOpenRecruiterReview={startRecruiterReview}
-        onDownloadResume={downloadResume}
-        motionPaused={motionPaused}
-      />
+      {mobileOpen ? (
+        <Suspense fallback={null}>
+          <MobileNavDrawer
+            isOpen={mobileOpen}
+            onClose={() => setMobileOpen(false)}
+            navItems={navItems}
+            activeSection={active}
+            onSelectSection={scrollToSection}
+            onOpenRecruiterReview={startRecruiterReview}
+            onDownloadResume={downloadResume}
+            onOpenSharePreview={() => setSharePreviewOpen(true)}
+            motionPaused={motionPaused}
+          />
+        </Suspense>
+      ) : null}
 
       {/* ========================================================================
           SECTION 01: HERO — 01 / SMP FIELD REEL (#top)
@@ -2993,24 +2899,19 @@ export default function Home() {
         <div className="grid w-full max-w-full items-center gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,.95fr)] lg:gap-12">
           <div className="relative z-10 pt-4 lg:pt-0 max-w-full">
             <motion.div initial={reduceMotion ? false : { opacity: 0, y: 16 }} animate={reduceMotion ? {} : { opacity: 1, y: 0 }} transition={{ duration: 0.65, ease: [0.23, 1, 0.32, 1] }} className="mb-7 flex flex-wrap items-center gap-3">
-              <span className="signal-dot animate-pulse" />
+              <span className="signal-dot motion-safe:animate-pulse" />
               <span className="label text-[#d3c5ff]">Available for considered digital work</span>
             </motion.div>
             <motion.p initial={reduceMotion ? false : { opacity: 0, y: 20 }} animate={reduceMotion ? {} : { opacity: 1, y: 0 }} transition={{ duration: 0.65, delay: 0.08, ease: [0.23, 1, 0.32, 1] }} className="label mb-5">01 / SMP field reel</motion.p>
             <motion.h1 initial={reduceMotion ? false : { opacity: 0, y: 38 }} animate={reduceMotion ? {} : { opacity: 1, y: 0 }} transition={{ duration: 0.78, delay: 0.14, ease: [0.23, 1, 0.32, 1] }} className={`hero-name ${nameHaptic ? "is-haptic" : ""} display w-full max-w-full break-words text-[clamp(2.4rem,9.5vw,7.6rem)] font-semibold leading-[0.85] text-white`} tabIndex={0} aria-label="S Manoj Prabhu. Click or press Enter to release a signal ripple." onPointerDown={createNameRipple} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); const bounds = event.currentTarget.getBoundingClientRect(); createNameRipple({ ...event, clientX: bounds.left + bounds.width / 2, clientY: bounds.top + bounds.height / 2 } as unknown as ReactPointerEvent<HTMLElement>); } }}>
-              <span className="name-line name-manoj" data-text="S MANOJ">S MANOJ</span><span className="name-line name-prabhu" data-text="PRABHU">PRABHU</span><span className="name-ripple-field" aria-hidden="true">{nameRipples.map((ripple) => <i key={ripple.id} className="name-ripple" style={{ left: `${ripple.x}%`, top: `${ripple.y}%` }} />)}</span><span className="name-spark-field" aria-hidden="true">{[
-                { left: "8%", top: "22%", dx: "34px", dy: "-10px", tilt: "-28deg", delay: "-1.1s" },
-                { left: "56%", top: "14%", dx: "22px", dy: "14px", tilt: "36deg", delay: "-3.2s" },
-                { left: "82%", top: "63%", dx: "-28px", dy: "-12px", tilt: "-48deg", delay: "-4.7s" },
-                { left: "27%", top: "76%", dx: "42px", dy: "-8px", tilt: "12deg", delay: "-5.8s" },
-              ].map((spark, index) => <i key={index} className="name-spark" style={{ "--spark-left": spark.left, "--spark-top": spark.top, "--spark-dx": spark.dx, "--spark-dy": spark.dy, "--spark-tilt": spark.tilt, "--spark-delay": spark.delay } as React.CSSProperties} />)}</span>
+              <span className="name-line name-manoj" data-text="S MANOJ">S MANOJ</span><span className="name-line name-prabhu" data-text="PRABHU">PRABHU</span><span className="name-ripple-field" aria-hidden="true">{nameRipples.map((ripple) => <i key={ripple.id} className="name-ripple" style={{ left: `${ripple.x}%`, top: `${ripple.y}%` }} />)}</span><span className="name-spark-field" aria-hidden="true">{HERO_NAME_SPARKS.map((spark, index) => <i key={index} className="name-spark" style={{ "--spark-left": spark.left, "--spark-top": spark.top, "--spark-dx": spark.dx, "--spark-dy": spark.dy, "--spark-tilt": spark.tilt, "--spark-delay": spark.delay } as React.CSSProperties} />)}</span>
             </motion.h1>
             <motion.div initial={reduceMotion ? false : { opacity: 0, y: 20 }} animate={reduceMotion ? {} : { opacity: 1, y: 0 }} transition={{ duration: 0.64, delay: 0.28, ease: [0.23, 1, 0.32, 1] }} className="mt-8 max-w-lg">
               <HeroRoleCycle paused={motionPaused || Boolean(reduceMotion) || lowDataMode} />
               <p className="mt-4 max-w-md text-[0.93rem] leading-7 text-[#aca6ba]">Crafting intuitive interfaces and full-stack experiences — from Figma to production code.</p>
               <div className="mt-8 flex flex-wrap gap-3">
-                <button className="signal-button primary" onClick={() => scrollToSection("work")}>Open selected work <ArrowDownRight size={16} /></button>
-                <button className="signal-button" onClick={downloadResume}>Retrieve résumé <Download size={15} /></button>
+                <button type="button" className="signal-button primary" onClick={() => scrollToSection("work")}>Open selected work <ArrowDownRight size={16} /></button>
+                <button type="button" className="signal-button" onClick={downloadResume}>Retrieve résumé <Download size={15} /></button>
               </div>
               <div className="hero-contact-cluster mt-9 flex flex-wrap gap-2.5">
                 <a className="icon-button hero-contact-link" href="mailto:manojprabhu0707@gmail.com" aria-label="Email Manoj" data-tooltip="Email Manoj"><Mail size={17} /></a>
@@ -3054,83 +2955,111 @@ export default function Home() {
 
       <AnimatePresence>{recruiterOpen ? <motion.aside ref={recruiterCardRef} className="recruiter-brief-card" role="dialog" aria-modal="true" aria-label="Recruiter quick-view" data-lenis-prevent initial={{ opacity: 0, y: 18, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 12, scale: 0.97 }} transition={{ duration: 0.24, ease: [0.23, 1, 0.32, 1] }}><div className="recruiter-brief-head"><div><p className="label">Recruiter quick-view</p><p className="mt-1 text-sm font-semibold text-white">S Manoj Prabhu</p></div><div className="flex items-center gap-2"><span className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] text-white/40"><kbd className="px-1.5 py-0.5 rounded bg-white/10 border border-white/15 text-white/60">Esc</kbd></span><button className="recruiter-close" type="button" onClick={() => setRecruiterOpen(false)} aria-label="Close recruiter quick-view (Esc)"><X size={17} /></button></div></div><div className="recruiter-availability"><span className="signal-dot" /><span>Open to internships and collaborative product work</span></div><div className="recruiter-detail-grid"><div><p className="label">Based in</p><p>Polur, Tamil Nadu</p></div><div><p className="label">Core stack</p><p>React · Figma · Java</p></div><div><p className="label">Proof</p><p>85% ML accuracy</p></div><div><p className="label">Contact</p><p>Reply within 1–2 days</p></div></div><div className="recruiter-brief-actions"><button className="signal-button primary" type="button" onClick={downloadResume}>Get résumé <Download size={14} /></button><a className="signal-button" href="mailto:manojprabhu0707@gmail.com">Email Manoj <Mail size={14} /></a></div></motion.aside> : null}</AnimatePresence>
 
-      <AnimatePresence>{recruiterReviewOpen ? <motion.aside ref={recruiterReviewRef} className="recruiter-review-panel" role="region" aria-label="Recruiter review path" data-lenis-prevent initial={reduceMotion ? false : { opacity: 0, y: 16, scale: .98 }} animate={reduceMotion ? {} : { opacity: 1, y: 0, scale: 1 }} exit={reduceMotion ? {} : { opacity: 0, y: 12, scale: .98 }} transition={{ duration: .24, ease: [0.23, 1, 0.32, 1] }}><div className="recruiter-review-head"><div><p className="label">Recruiter review path</p><p>Four signals. One concise review.</p></div><div className="flex items-center gap-2"><span className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] text-white/40"><kbd className="px-1.5 py-0.5 rounded bg-white/10 border border-white/15 text-white/60">Esc</kbd></span><button type="button" className="recruiter-close" onClick={() => setRecruiterReviewOpen(false)} aria-label="Close recruiter review path (Esc)"><X size={17} /></button></div></div><div className="recruiter-review-progress" aria-label={`Checkpoint ${recruiterReviewStep + 1} of ${recruiterReviewSteps.length}`}>{recruiterReviewSteps.map((step, index) => <button key={step.id} type="button" className={index === recruiterReviewStep ? "is-active" : index < recruiterReviewStep ? "is-complete" : ""} onClick={() => goToRecruiterReviewStep(index)} aria-current={index === recruiterReviewStep ? "step" : undefined}><span>{step.index}</span><em>{step.label}</em></button>)}</div><div className="recruiter-review-copy" aria-live="polite"><span className="label">{recruiterReviewSteps[recruiterReviewStep].index} / {recruiterReviewSteps[recruiterReviewStep].label}</span><p>{recruiterReviewSteps[recruiterReviewStep].note}</p></div><div className="recruiter-review-actions"><button type="button" onClick={() => goToRecruiterReviewStep(recruiterReviewStep - 1)} disabled={recruiterReviewStep === 0}>Previous</button><button type="button" className="signal-button primary" onClick={() => recruiterReviewStep === recruiterReviewSteps.length - 1 ? setRecruiterReviewOpen(false) : goToRecruiterReviewStep(recruiterReviewStep + 1)}>{recruiterReviewStep === recruiterReviewSteps.length - 1 ? "Complete review" : "Next signal"} <ArrowDownRight size={14} /></button></div></motion.aside> : null}</AnimatePresence>
+      <AnimatePresence>{recruiterReviewOpen ? <motion.aside ref={recruiterReviewRef} className="recruiter-review-panel" role="region" aria-label="Recruiter review path" data-lenis-prevent initial={reduceMotion ? false : { opacity: 0, y: 16, scale: .98 }} animate={reduceMotion ? {} : { opacity: 1, y: 0, scale: 1 }} exit={reduceMotion ? {} : { opacity: 0, y: 12, scale: .98 }} transition={{ duration: .24, ease: [0.23, 1, 0.32, 1] }}><div className="recruiter-review-head"><div><p className="label">Recruiter review path</p><p>Four signals. One concise review.</p></div><div className="flex items-center gap-2"><span className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] text-white/40"><kbd className="px-1.5 py-0.5 rounded bg-white/10 border border-white/15 text-white/60">Esc</kbd></span><button type="button" className="recruiter-close" onClick={() => setRecruiterReviewOpen(false)} aria-label="Close recruiter review path (Esc)"><X size={17} /></button></div></div><div className="recruiter-review-progress" aria-label={`Checkpoint ${recruiterReviewStep + 1} of ${recruiterReviewSteps.length}`}>{recruiterReviewSteps.map((step, index) => <button key={step.id} type="button" className={index === recruiterReviewStep ? "is-active" : index < recruiterReviewStep ? "is-complete" : ""} onClick={() => goToRecruiterReviewStep(index)} aria-current={index === recruiterReviewStep ? "step" : undefined}><span>{step.index}</span><em>{step.label}</em></button>)}</div><div className="recruiter-review-copy" aria-live="polite"><span className="label">{recruiterReviewSteps[recruiterReviewStep].index} / {recruiterReviewSteps[recruiterReviewStep].label}</span><p>{recruiterReviewSteps[recruiterReviewStep].note}</p></div><div className="recruiter-review-actions"><button type="button" onClick={() => goToRecruiterReviewStep(recruiterReviewStep - 1)} disabled={recruiterReviewStep === 0}>Previous</button><button type="button" className="signal-button primary" onClick={() => { if (recruiterReviewStep === recruiterReviewSteps.length - 1) { setRecruiterReviewOpen(false); toast.success("Recruiter review complete", { description: "All 4 portfolio signals reviewed." }); } else { goToRecruiterReviewStep(recruiterReviewStep + 1); } }}>{recruiterReviewStep === recruiterReviewSteps.length - 1 ? "Complete review" : "Next signal"} <ArrowDownRight size={14} /></button></div></motion.aside> : null}</AnimatePresence>
 
       {/* ========================================================================
           SECTION 02: ABOUT & CAPABILITIES — 02 / SKILLS MADE VISIBLE (#about)
           ======================================================================== */}
       <section id="about" className="editorial-band container w-full max-w-full overflow-x-clip py-28 md:py-40">
-        {/* Obsidian Studio About visual: restore the original black-hole reel as a quiet right-side signal, with the copy kept in the foreground. */}
-        <div className="about-blackhole-video" aria-hidden="true"><video ref={heroVideoRef} className="about-blackhole-video-media" autoPlay={!reduceMotion && !motionPaused && !lowDataMode} loop muted playsInline preload="auto" poster="/images/smp-hero-orbit_86f3fd46.jpg"><source src="/videos/smp-anime-black-hole_fe55ef2a.mp4" type="video/mp4" /></video></div><span className="signal-thread about-thread" aria-hidden="true" />
+        {/* Obsidian Studio About visual: seamless right-side black-hole singularity with soft edge feathering and orbital telemetry */}
+        <div className="about-blackhole-video" aria-hidden="true">
+          <video
+            ref={heroVideoRef}
+            className="about-blackhole-video-media"
+            loop
+            muted
+            playsInline
+            preload={lowDataMode ? "none" : "metadata"}
+            poster="/images/smp-hero-orbit_86f3fd46.jpg"
+          >
+            <source src="/videos/smp-anime-black-hole_fe55ef2a.mp4" type="video/mp4" />
+          </video>
+        </div>
         <Reveal>
           <SectionIntro index="02" eyebrow="Working at the intersection" title="Skills made visible." detail="A frontend developer and UI/UX designer with experience in Java, Spring Boot, and applied machine learning." motionPaused={motionPaused} />
         </Reveal>
 
-        {/* 6-Card Skills Bento Grid placed right here in Section 02, matching Image 1 */}
+        {/* 6-Card Skills Bento Grid with crisp architectural edge framing */}
         <Reveal delay={0.08} className="mt-12 md:mt-16 relative w-full max-w-full">
           <div className="pointer-events-none absolute inset-0 -z-10 rounded-3xl bg-[radial-gradient(ellipse_75%_55%_at_50%_45%,rgba(139,92,246,0.14),rgba(88,28,135,0.05)_55%,transparent_75%)] blur-2xl" aria-hidden="true" />
-          <div className="capability-grid relative mx-auto w-full max-w-5xl grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px overflow-hidden rounded-xl sm:rounded-2xl border border-white/[0.08] bg-white/[0.03] shadow-[0_24px_70px_-12px_rgba(0,0,0,0.65),0_0_40px_-10px_rgba(124,58,237,0.12)] backdrop-blur-xl">
-            {skills.map((skill, cardIndex) => {
-              const categoryVisuals = {
-                "01": { Icon: Code2, color: "text-cyan-300", border: "border-cyan-400/30", bg: "bg-cyan-500/10", glow: "group-hover:border-cyan-300/50 group-hover:bg-cyan-500/20 group-hover:shadow-[0_0_14px_rgba(6,182,212,0.35)]" },
-                "02": { Icon: Layout, color: "text-cyan-300", border: "border-cyan-400/30", bg: "bg-cyan-500/10", glow: "group-hover:border-cyan-300/50 group-hover:bg-cyan-500/20 group-hover:shadow-[0_0_14px_rgba(6,182,212,0.35)]" },
-                "03": { Icon: Palette, color: "text-fuchsia-300", border: "border-fuchsia-400/30", bg: "bg-fuchsia-500/10", glow: "group-hover:border-fuchsia-300/50 group-hover:bg-fuchsia-500/20 group-hover:shadow-[0_0_14px_rgba(217,70,239,0.35)]" },
-                "04": { Icon: Server, color: "text-indigo-300", border: "border-indigo-400/30", bg: "bg-indigo-500/10", glow: "group-hover:border-indigo-300/50 group-hover:bg-indigo-500/20 group-hover:shadow-[0_0_14px_rgba(99,102,241,0.35)]" },
-                "05": { Icon: Cloud, color: "text-cyan-300", border: "border-cyan-400/30", bg: "bg-cyan-500/10", glow: "group-hover:border-cyan-300/50 group-hover:bg-cyan-500/20 group-hover:shadow-[0_0_14px_rgba(6,182,212,0.35)]" },
-                "06": { Icon: Cpu, color: "text-amber-300", border: "border-amber-400/30", bg: "bg-amber-500/10", glow: "group-hover:border-amber-300/50 group-hover:bg-amber-500/20 group-hover:shadow-[0_0_14px_rgba(245,158,11,0.35)]" },
-              }[skill.code] ?? { Icon: Layers3, color: "text-violet-300", border: "border-violet-400/25", bg: "bg-violet-500/10", glow: "group-hover:border-violet-300/50 group-hover:bg-violet-500/20 group-hover:shadow-[0_0_14px_rgba(139,92,246,0.35)]" };
-              const { Icon, color, border, bg, glow } = categoryVisuals;
+          <div className="capability-grid-frame relative mx-auto w-full max-w-5xl">
+            {/* Precision architectural corner brackets */}
+            <span className="capability-corner is-tl" aria-hidden="true" />
+            <span className="capability-corner is-tr" aria-hidden="true" />
+            <span className="capability-corner is-bl" aria-hidden="true" />
+            <span className="capability-corner is-br" aria-hidden="true" />
+            {/* Luminous top-edge specular horizon line */}
+            <span className="capability-edge-horizon" aria-hidden="true" />
 
-              return (
-                <div
-                  key={skill.code}
-                  className={`capability-cell group relative flex flex-col p-5 sm:p-6 transition-all duration-300 ${
-                    cardIndex === 0 ? "first:rounded-t-xl sm:first:rounded-tl-2xl sm:first:rounded-tr-none" : ""
-                  } ${
-                    cardIndex === 1 ? "sm:rounded-tr-2xl lg:rounded-none" : ""
-                  } ${
-                    cardIndex === 2 ? "lg:rounded-tr-2xl" : ""
-                  } ${
-                    cardIndex === 3 ? "lg:rounded-bl-2xl" : ""
-                  } ${
-                    cardIndex === 4 ? "sm:rounded-bl-2xl lg:rounded-none" : ""
-                  } ${
-                    cardIndex === 5 ? "last:rounded-b-xl sm:last:rounded-br-2xl sm:last:rounded-bl-none" : ""
-                  }`}
-                  onPointerEnter={(event) => {
-                    if (event.pointerType === "mouse" && !reduceMotion && !motionPaused && !lowDataMode) {
-                      hoveredTileRectRef.current = { el: event.currentTarget, rect: event.currentTarget.getBoundingClientRect() };
-                    }
-                  }}
-                  onPointerMove={handleCapabilityGlow}
-                  onPointerLeave={clearCapabilityGlow}
-                >
-                  {/* Subtle follow glow layer behind content with lower z-index */}
+            <div className="capability-grid relative w-full grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px overflow-hidden rounded-xl sm:rounded-2xl border border-violet-200/[0.16] bg-violet-200/[0.12] shadow-[0_28px_80px_-12px_rgba(0,0,0,0.78),0_0_48px_-12px_rgba(124,58,237,0.18),inset_0_1px_0_rgba(255,255,255,0.14)]">
+              {skills.map((skill, cardIndex) => {
+                const categoryVisuals = {
+                  "01": { Icon: Code2, color: "text-cyan-300", border: "border-cyan-400/35", bg: "bg-cyan-500/10", glow: "group-hover:border-cyan-300/60 group-hover:bg-cyan-500/20 group-hover:shadow-[0_0_16px_rgba(6,182,212,0.4)]", edgeAccent: "from-cyan-400/40 via-violet-400/25 to-transparent" },
+                  "02": { Icon: Layout, color: "text-cyan-300", border: "border-cyan-400/35", bg: "bg-cyan-500/10", glow: "group-hover:border-cyan-300/60 group-hover:bg-cyan-500/20 group-hover:shadow-[0_0_16px_rgba(6,182,212,0.4)]", edgeAccent: "from-cyan-400/40 via-violet-400/25 to-transparent" },
+                  "03": { Icon: Palette, color: "text-fuchsia-300", border: "border-fuchsia-400/35", bg: "bg-fuchsia-500/10", glow: "group-hover:border-fuchsia-300/60 group-hover:bg-fuchsia-500/20 group-hover:shadow-[0_0_16px_rgba(217,70,239,0.4)]", edgeAccent: "from-fuchsia-400/45 via-violet-400/25 to-transparent" },
+                  "04": { Icon: Server, color: "text-indigo-300", border: "border-indigo-400/35", bg: "bg-indigo-500/10", glow: "group-hover:border-indigo-300/60 group-hover:bg-indigo-500/20 group-hover:shadow-[0_0_16px_rgba(99,102,241,0.4)]", edgeAccent: "from-indigo-400/40 via-violet-400/25 to-transparent" },
+                  "05": { Icon: Cloud, color: "text-cyan-300", border: "border-cyan-400/35", bg: "bg-cyan-500/10", glow: "group-hover:border-cyan-300/60 group-hover:bg-cyan-500/20 group-hover:shadow-[0_0_16px_rgba(6,182,212,0.4)]", edgeAccent: "from-cyan-400/40 via-violet-400/25 to-transparent" },
+                  "06": { Icon: Cpu, color: "text-amber-300", border: "border-amber-400/35", bg: "bg-amber-500/10", glow: "group-hover:border-amber-300/60 group-hover:bg-amber-500/20 group-hover:shadow-[0_0_16px_rgba(245,158,11,0.4)]", edgeAccent: "from-amber-400/40 via-violet-400/25 to-transparent" },
+                }[skill.code] ?? { Icon: Layers3, color: "text-violet-300", border: "border-violet-400/30", bg: "bg-violet-500/10", glow: "group-hover:border-violet-300/60 group-hover:bg-violet-500/20 group-hover:shadow-[0_0_16px_rgba(139,92,246,0.4)]", edgeAccent: "from-violet-400/40 via-violet-400/20 to-transparent" };
+                const { Icon, color, border, bg, glow, edgeAccent } = categoryVisuals;
+
+                return (
                   <div
-                    className="pointer-events-none absolute inset-0 z-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                    style={{
-                      background: "radial-gradient(14rem circle at var(--cell-glow-x, 50%) var(--cell-glow-y, 50%), rgba(192, 132, 252, 0.14), rgba(126, 34, 206, 0.04) 50%, transparent 70%)",
+                    key={skill.code}
+                    className={`capability-cell group relative flex flex-col p-5 sm:p-6 transition-all duration-300 ${
+                      cardIndex === 0 ? "first:rounded-t-xl sm:first:rounded-tl-2xl sm:first:rounded-tr-none" : ""
+                    } ${
+                      cardIndex === 1 ? "sm:rounded-tr-2xl lg:rounded-none" : ""
+                    } ${
+                      cardIndex === 2 ? "lg:rounded-tr-2xl" : ""
+                    } ${
+                      cardIndex === 3 ? "lg:rounded-bl-2xl" : ""
+                    } ${
+                      cardIndex === 4 ? "sm:rounded-bl-2xl lg:rounded-none" : ""
+                    } ${
+                      cardIndex === 5 ? "last:rounded-b-xl sm:last:rounded-br-2xl sm:last:rounded-bl-none" : ""
+                    }`}
+                    onPointerEnter={(event) => {
+                      if (event.pointerType === "mouse" && !reduceMotion && !motionPaused && !lowDataMode) {
+                        hoveredTileRectRef.current = { el: event.currentTarget, rect: event.currentTarget.getBoundingClientRect() };
+                      }
                     }}
-                    aria-hidden="true"
-                  />
+                    onPointerMove={handleCapabilityGlow}
+                    onPointerLeave={clearCapabilityGlow}
+                  >
+                    {/* Top-edge precision accent line on hover */}
+                    <span
+                      className={`pointer-events-none absolute inset-x-0 top-0 z-20 h-[1.5px] bg-gradient-to-r ${edgeAccent} opacity-55 transition-opacity duration-300 group-hover:opacity-100`}
+                      aria-hidden="true"
+                    />
 
-                  <div className="capability-cell-content relative z-10 flex flex-col h-full w-full pointer-events-auto">
-                    {/* Top Row: Brighter card number & Icon */}
-                    <div className="relative z-20 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-white/95 tracking-wider drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
-                          {skill.code}
-                        </span>
-                      </div>
-                      <div className={`flex h-7 w-7 items-center justify-center rounded-full border ${border} ${bg} backdrop-blur-sm transition-all duration-300 group-hover:scale-110 ${glow}`}>
-                        <Icon size={13} className={`${color} transition-colors group-hover:brightness-125`} />
-                      </div>
-                    </div>
+                    {/* Subtle follow glow layer behind content with lower z-index */}
+                    <div
+                      className="pointer-events-none absolute inset-0 z-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
+                      style={{
+                        background: "radial-gradient(14rem circle at var(--cell-glow-x, 50%) var(--cell-glow-y, 50%), rgba(192, 132, 252, 0.14), rgba(126, 34, 206, 0.04) 50%, transparent 70%)",
+                      }}
+                      aria-hidden="true"
+                    />
 
-                    {/* Card heading - stays fully readable and above glow */}
-                    <h3 className="capability-cell-heading display relative z-20 mt-2.5 text-lg sm:text-xl font-semibold tracking-tight text-white group-hover:text-violet-100 transition-colors drop-shadow-sm">
-                      {skill.title}
-                    </h3>
+                    <div className="capability-cell-content relative z-10 flex flex-col h-full w-full pointer-events-auto">
+                      {/* Top Row: Brighter card number & Icon */}
+                      <div className="relative z-20 flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-semibold text-white/95 tracking-wider drop-shadow-[0_1px_2px_rgba(0,0,0,0.8)]">
+                            {skill.code}
+                          </span>
+                          <span className="h-px w-4 bg-white/15 transition-all duration-300 group-hover:w-7 group-hover:bg-violet-300/45" aria-hidden="true" />
+                        </div>
+                        <div className={`flex h-7 w-7 items-center justify-center rounded-full border ${border} ${bg} backdrop-blur-sm transition-all duration-300 group-hover:scale-110 ${glow}`}>
+                          <Icon size={13} className={`${color} transition-colors group-hover:brightness-125`} />
+                        </div>
+                      </div>
+
+                      {/* Card heading - stays fully readable and above glow */}
+                      <h3 className="capability-cell-heading display relative z-20 mt-2.5 text-lg sm:text-xl font-semibold tracking-tight text-white group-hover:text-violet-100 transition-colors drop-shadow-sm">
+                        {skill.title}
+                      </h3>
 
                     {/* Tags placed directly under each heading without empty space, wrapping onto second row */}
                     <div className="capability-cell-tags relative z-20 mt-2.5 flex flex-wrap gap-1.5">
@@ -3149,7 +3078,7 @@ export default function Home() {
                         return (
                           <button
                             type="button"
-                            onClick={() => handleSkillProofClick(proof.linkId)}
+                            onClick={() => handleSkillProofClick(proof.linkId, item, proof.project)}
                             className="skill-chip group/chip relative cursor-pointer !px-2.5 !py-1 !text-xs !bg-white/[0.035] hover:!bg-violet-500/15 !border-white/[0.08] hover:!border-violet-400/40 text-[#d8d0ea] hover:text-white transition-all text-left flex items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
                             key={item}
                             tabIndex={0}
@@ -3181,6 +3110,7 @@ export default function Home() {
                 </div>
               );
             })}
+            </div>
           </div>
 
           {/* Skill Levels Legend with Left & Right Animated Moving White Lines */}
@@ -3237,89 +3167,64 @@ export default function Home() {
       {/* ========================================================================
           SECTION 03: SELECTED WORK — 03 / PROOF OF PRACTICE (#work)
           ======================================================================== */}
-      <section id="work" className="editorial-band top-rule w-full max-w-full overflow-x-clip bg-[#0d0b15]/90 backdrop-blur-sm py-28 md:py-40" onPointerDown={createProjectPulse} onPointerMove={followProjectFinder} onPointerLeave={resetProjectFinder}>
+      <section id="work" className="editorial-band top-rule w-full max-w-full overflow-x-clip bg-[#0d0b15]/95 py-28 md:py-40" onPointerDown={createProjectPulse} onPointerMove={followProjectFinder} onPointerLeave={resetProjectFinder}>
         <div className="project-atmosphere" aria-hidden="true"><LazyProjectImage className="project-seal-ghost" src="/images/smp-mj-monogram-clear-j_24fbf37a.png" alt="" rootMargin="300px 0px" data-offscreen-asset="true" /><span className="project-signal-wave" />{projectPulses.map((pulse) => <span key={pulse.id} className="project-pulse" style={{ left: `${pulse.x}%`, top: `${pulse.y}%` }} />)}<span ref={projectFinderRef} className="project-orbital-finder"><i /><i /></span></div>
         <div className="container relative z-10"><Reveal><SectionIntro index="03" eyebrow="Selected work" title="Proof of practice." detail="Four focused project studies across applied machine learning, mobile product design, autonomous content operations, and civic discovery." motionPaused={motionPaused} /></Reveal>
-          <nav className="mobile-project-nav" aria-label="Project study navigation"><span className="mobile-project-label">Jump to study</span><button onClick={() => scrollToSection("attack-study")}>01 Attack model</button><button onClick={() => scrollToSection("delivery-study")}>02 Delivery app</button><button onClick={() => scrollToSection("ai-content-studio")}>03 AI studio</button><button onClick={() => scrollToSection("polur-charm")}>04 Polur Charm</button></nav>
-          <ProjectOrbitSelector
-            projects={orbitProjects}
-            activeProjectId={activeOrbitProject}
-            onSelectProject={selectOrbitProject}
-            onHoverProject={setOrbitSelectorPreview}
-            motionPaused={motionPaused}
-            lowDataMode={lowDataMode}
-            reduceMotion={reduceMotion}
-          />
+          <nav className="mobile-project-nav" aria-label="Project study navigation"><span className="mobile-project-label">Jump to study</span><button type="button" onClick={() => scrollToSection("attack-study")}>01 Attack model</button><button type="button" onClick={() => scrollToSection("delivery-study")}>02 Delivery app</button><button type="button" onClick={() => scrollToSection("ai-content-studio")}>03 AI studio</button><button type="button" onClick={() => scrollToSection("polur-charm")}>04 Polur Charm</button></nav>
+          <Suspense fallback={<div className="hidden lg:block min-h-[260px]" aria-hidden="true" />}>
+            <ProjectOrbitSelector
+              projects={orbitProjects}
+              activeProjectId={activeOrbitProject}
+              onSelectProject={selectOrbitProject}
+              onHoverProject={setOrbitSelectorPreview}
+              motionPaused={motionPaused}
+              lowDataMode={lowDataMode}
+              reduceMotion={reduceMotion}
+            />
+          </Suspense>
           <div className="project-comparison-shell"><button className={`project-comparison-toggle ${comparisonOpen ? "is-open" : ""}`} type="button" onClick={() => setComparisonOpen((current) => !current)} aria-expanded={comparisonOpen} aria-controls="project-comparison"><span>Compare signals</span><span>{comparisonOpen ? "Close" : "Open"} <ArrowUpRight size={13} /></span></button><AnimatePresence initial={false}>{comparisonOpen ? <motion.div id="project-comparison" className="project-comparison" initial={reduceMotion || motionPaused ? false : { opacity: 0, y: 8, scale: 0.99 }} animate={reduceMotion || motionPaused ? {} : { opacity: 1, y: 0, scale: 1 }} exit={reduceMotion || motionPaused ? {} : { opacity: 0, y: -5, scale: 0.99 }} transition={{ duration: .22, ease: [0.23, 1, 0.32, 1] }}><div className="comparison-head"><span>Signal</span><b>Attack model</b><b>Delivery flow</b></div><div><span>Outcome</span><b>85% accuracy</b><b>15+ screens</b></div><div><span>Method</span><b>4-model evaluation</b><b>2 review cycles</b></div><div><span>Tools</span><b>Python · Scikit-learn</b><b>Figma · Mobile UX</b></div></motion.div> : null}</AnimatePresence></div>
           <div className="project-grid mt-14 grid gap-5 lg:grid-cols-2">
-            <Reveal delay={0.06}><article id="attack-study" className={`project-card panel ${gravityProject === "attack-study" ? "is-gravity-source" : ""}`} tabIndex={0} aria-label="Prediction of Perpetration Attack case study. Focus or hover to align related capabilities. Use arrow keys to navigate, Enter to inspect signal." aria-keyshortcuts="ArrowRight ArrowLeft ArrowDown ArrowUp Home End Enter" onKeyDown={(event) => handleWorkProjectKeyDown(event, "attack-study", 0)} onMouseMove={handleProjectTilt} onMouseEnter={(event) => { hoveredProjectRectRef.current = { el: event.currentTarget, rect: event.currentTarget.getBoundingClientRect() }; setGravityProject("attack-study"); }} onFocus={() => setGravityProject("attack-study")} onClick={() => setGravityProject("attack-study")} onMouseLeave={resetProjectTilt}>
+            <Reveal delay={0.06}><article id="attack-study" className={`project-card panel ${gravityProject === "attack-study" ? "is-gravity-source" : ""}`} tabIndex={0} aria-label="Prediction of Perpetration Attack case study. Focus or hover to align related capabilities. Use arrow keys to navigate, Enter to open brief." aria-keyshortcuts="ArrowRight ArrowLeft ArrowDown ArrowUp Home End Enter" onKeyDown={(event) => handleWorkProjectKeyDown(event, "attack-study", 0)} onMouseMove={handleProjectTilt} onMouseEnter={(event) => { hoveredProjectRectRef.current = { el: event.currentTarget, rect: event.currentTarget.getBoundingClientRect() }; setGravityProject("attack-study"); }} onFocus={() => setGravityProject("attack-study")} onClick={() => setGravityProject("attack-study")} onMouseLeave={resetProjectTilt}>
               <LazyProjectImage className="project-art" src="/images/smp-project-security_4a7c2847.jpg" alt="Abstract diagnostic network visual for cybersecurity machine learning project" width={1200} height={750} style={{ aspectRatio: "16 / 10" }} rootMargin="280px 0px" data-offscreen-asset="true" />
               <div className="project-scrim" /><span className="project-signal">classified study</span><span className="project-index">01 / 04</span><ProjectSignalFocus tone="cyan" motionPaused={motionPaused} /><LensAperture motionPaused={motionPaused} />
               <div className="project-caption"><div className="project-caption-head"><span className="label text-[0.5rem] text-violet-100">Case signal</span><span className="project-metric">85% accuracy</span></div><p>Four-model classifier for attack-pattern detection.</p></div>
-              <div className="relative z-10 flex min-h-[480px] flex-col justify-end p-7 md:p-9">
+              <div className="relative z-10 flex min-h-[480px] flex-1 flex-col justify-end p-7 md:p-9">
                 <p className="project-meta label text-violet-200">Machine learning · 01/2024—04/2024</p>
                 <h3 className="display mt-3 max-w-[14ch] text-4xl leading-[0.95] text-white md:text-5xl [text-wrap:balance]">Prediction of Perpetration Attack</h3>
-                <CyberTypingDescription
-                  text="Built and evaluated four Python / Scikit-learn models — XGBoost, SVM, Logistic Regression, and Gradient Boosting — reaching 85% classification accuracy on a cybersecurity dataset."
-                  highlights={["Python / Scikit-learn models", "XGBoost", "SVM", "Logistic Regression", "Gradient Boosting", "85% classification accuracy", "cybersecurity dataset"]}
-                  tone="cyan"
-                  promptLabel="sys.ml_defense"
-                  motionPaused={motionPaused}
-                  lowDataMode={lowDataMode}
-                />
-                <ProjectProofMarker value="85" suffix="%" ringValue={85} label="Best accuracy" detail="XGBoost selected after four-model evaluation" tone="cyan" motionPaused={motionPaused} /><AttackModelWalkthrough motionPaused={motionPaused} lowDataMode={lowDataMode} /><CaseSignalReveal id="attack-study" open={openCaseSignal === "attack-study"} onToggle={() => setOpenCaseSignal((current) => current === "attack-study" ? null : "attack-study")} motionPaused={motionPaused} /><div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-5"><span className="label text-[0.57rem] text-white/65">Python · Scikit-learn · Model evaluation</span><a className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[.13em] text-violet-200 hover:text-white" href="https://github.com/manojprabhu07/Research-Papers-Final-Year-Project" target="_blank" rel="noopener noreferrer">Open repository <ArrowUpRight size={15} /></a></div></div>
+                <ProjectProofMarker value="85" suffix="%" ringValue={85} label="Best accuracy" detail="XGBoost selected after four-model evaluation" tone="cyan" motionPaused={motionPaused} /><AttackModelWalkthrough motionPaused={motionPaused} lowDataMode={lowDataMode} /><AttackDetectionLoop motionPaused={motionPaused} lowDataMode={lowDataMode} /><AttackClassifierRelay motionPaused={motionPaused} lowDataMode={lowDataMode} /><CaseSignalReveal id="attack-study" open={openCaseSignal === "attack-study"} onToggle={() => setOpenCaseSignal((current) => current === "attack-study" ? null : "attack-study")} motionPaused={motionPaused} /><button type="button" className="ai-studio-detail-trigger mt-6" onClick={() => setAttackStudyOpen(true)} aria-haspopup="dialog">Open project brief <ArrowUpRight size={15} /></button><div className="mt-auto pt-7"><div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-5"><span className="label text-[0.57rem] text-white/65">Python · Scikit-learn · Model evaluation</span><a className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[.13em] text-violet-200 hover:text-white" href="https://github.com/manojprabhu07/Research-Papers-Final-Year-Project" target="_blank" rel="noopener noreferrer">Open repository <ArrowUpRight size={15} /></a></div></div></div>
             </article></Reveal>
-            <Reveal delay={0.13}><article id="delivery-study" className={`project-card panel ${gravityProject === "delivery-study" ? "is-gravity-source" : ""}`} tabIndex={0} aria-label="Food Delivery Mobile App case study. Focus or hover to align related capabilities. Use arrow keys to navigate, Enter to inspect signal." aria-keyshortcuts="ArrowRight ArrowLeft ArrowDown ArrowUp Home End Enter" onKeyDown={(event) => handleWorkProjectKeyDown(event, "delivery-study", 1)} onMouseMove={handleProjectTilt} onMouseEnter={(event) => { hoveredProjectRectRef.current = { el: event.currentTarget, rect: event.currentTarget.getBoundingClientRect() }; setGravityProject("delivery-study"); }} onFocus={() => setGravityProject("delivery-study")} onClick={() => setGravityProject("delivery-study")} onMouseLeave={resetProjectTilt}>
+            <Reveal delay={0.13}><article id="delivery-study" className={`project-card panel ${gravityProject === "delivery-study" ? "is-gravity-source" : ""}`} tabIndex={0} aria-label="Food Delivery Mobile App case study. Focus or hover to align related capabilities. Use arrow keys to navigate, Enter to open brief." aria-keyshortcuts="ArrowRight ArrowLeft ArrowDown ArrowUp Home End Enter" onKeyDown={(event) => handleWorkProjectKeyDown(event, "delivery-study", 1)} onMouseMove={handleProjectTilt} onMouseEnter={(event) => { hoveredProjectRectRef.current = { el: event.currentTarget, rect: event.currentTarget.getBoundingClientRect() }; setGravityProject("delivery-study"); }} onFocus={() => setGravityProject("delivery-study")} onClick={() => setGravityProject("delivery-study")} onMouseLeave={resetProjectTilt}>
               <LazyProjectImage className="project-art" src="/images/smp-project-food_c1b44933.jpg" alt="Abstract layered mobile interface visual for food delivery design project" width={1200} height={750} style={{ aspectRatio: "16 / 10" }} rootMargin="280px 0px" data-offscreen-asset="true" />
               <div className="project-scrim" /><span className="project-signal">interaction study</span><span className="project-index">02 / 04</span><ProjectSignalFocus tone="violet" motionPaused={motionPaused} /><BlueprintCrosshair motionPaused={motionPaused} />
               <div className="project-caption"><div className="project-caption-head"><span className="label text-[0.5rem] text-violet-100">Case signal</span><span className="project-metric">15+ screens</span></div><p>Task-first flow from discovery through delivery.</p></div>
-              <div className="relative z-10 flex min-h-[480px] flex-col justify-end p-7 md:p-9">
+              <div className="relative z-10 flex min-h-[480px] flex-1 flex-col justify-end p-7 md:p-9">
                 <p className="project-meta label text-violet-200">UI / UX design · 06/2023—08/2023</p>
                 <h3 className="display mt-3 max-w-[14ch] text-4xl leading-[0.95] text-white md:text-5xl [text-wrap:balance]">Food Delivery Mobile App</h3>
-                <CyberTypingDescription
-                  text="Designed 15+ production-ready screens, covering onboarding, discovery, cart, and order tracking, guided by Material Design and refined across two usability review cycles."
-                  highlights={["15+ production-ready screens", "onboarding, discovery, cart", "order tracking", "Material Design", "two usability review cycles"]}
-                  tone="violet"
-                  promptLabel="sys.ux_architecture"
-                  motionPaused={motionPaused}
-                  lowDataMode={lowDataMode}
-                />
-                <ProjectProofMarker value="15+" ringValue={100} label="Screens mapped" detail="Two usability review cycles across the mobile flow" motionPaused={motionPaused} /><DeliveryWalkthrough motionPaused={motionPaused} lowDataMode={lowDataMode} /><DeliveryInteractionLoop motionPaused={motionPaused} lowDataMode={lowDataMode} /><DeliveryDeviceRelay motionPaused={motionPaused} lowDataMode={lowDataMode} /><CaseSignalReveal id="delivery-study" open={openCaseSignal === "delivery-study"} onToggle={() => setOpenCaseSignal((current) => current === "delivery-study" ? null : "delivery-study")} motionPaused={motionPaused} /><div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-5"><span className="label text-[0.57rem] text-white/65">Figma · Mobile UX · Interaction flows</span><a href="mailto:manojprabhu0707@gmail.com?subject=Case%20Study%20Request%20%E2%80%94%20Food%20Delivery%20Mobile%20App" className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[.13em] text-violet-200 hover:text-white transition-colors cursor-pointer" aria-label="Request Food Delivery Mobile App case study via email">Case study available on request <ArrowUpRight size={15} /></a></div></div>
+                <ProjectProofMarker value="15+" ringValue={100} label="Screens mapped" detail="Two usability review cycles across the mobile flow" motionPaused={motionPaused} /><DeliveryWalkthrough motionPaused={motionPaused} lowDataMode={lowDataMode} /><DeliveryInteractionLoop motionPaused={motionPaused} lowDataMode={lowDataMode} /><DeliveryDeviceRelay motionPaused={motionPaused} lowDataMode={lowDataMode} /><CaseSignalReveal id="delivery-study" open={openCaseSignal === "delivery-study"} onToggle={() => setOpenCaseSignal((current) => current === "delivery-study" ? null : "delivery-study")} motionPaused={motionPaused} /><button type="button" className="ai-studio-detail-trigger mt-6" onClick={() => setDeliveryStudyOpen(true)} aria-haspopup="dialog">Open project brief <ArrowUpRight size={15} /></button><div className="mt-auto pt-7"><div className="flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-5"><span className="label text-[0.57rem] text-white/65">Figma · Mobile UX · Interaction flows</span><a href="mailto:manojprabhu0707@gmail.com?subject=Case%20Study%20Request%20%E2%80%94%20Food%20Delivery%20Mobile%20App" className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[.13em] text-violet-200 hover:text-white transition-colors cursor-pointer" aria-label="Request Food Delivery Mobile App case study via email">Case study available on request <ArrowUpRight size={15} /></a></div></div></div>
             </article></Reveal>
             <Reveal delay={0.18} className="project-sequence-third"><article id="ai-content-studio" className={`project-card ai-studio-project panel ${gravityProject === "ai-content-studio" ? "is-gravity-source" : ""}`} tabIndex={0} aria-label="YouTube Auto-Uploader and Autonomous AI Content Studio showcase. Focus or hover to align related capabilities. Use arrow keys to navigate, Enter to open brief." aria-keyshortcuts="ArrowRight ArrowLeft ArrowDown ArrowUp Home End Enter" onKeyDown={(event) => handleWorkProjectKeyDown(event, "ai-content-studio", 2)} onMouseMove={handleProjectTilt} onMouseEnter={(event) => { hoveredProjectRectRef.current = { el: event.currentTarget, rect: event.currentTarget.getBoundingClientRect() }; setGravityProject("ai-content-studio"); }} onFocus={() => setGravityProject("ai-content-studio")} onClick={() => setGravityProject("ai-content-studio")} onMouseLeave={resetProjectTilt}><LazyProjectImage className="project-art" src="/images/ai-content-studio-showcase_e194be53.jpg" alt="Abstract autonomous AI media studio with vertical video frames and orbital data streams" width={1200} height={750} style={{ aspectRatio: "16 / 10" }} rootMargin="280px 0px" data-offscreen-asset="true" /><div className="project-scrim" /><span className="project-signal">autonomous studio</span><span className="project-index">03 / 04</span><ProjectSignalFocus tone="violet" motionPaused={motionPaused} /><div className="project-caption"><div className="project-caption-head"><span className="label text-[0.5rem] text-violet-100">Case signal</span><span className="project-metric">Auto pipeline</span></div><p>From channel monitoring through scheduled publishing.</p></div><div className="relative z-10 flex min-h-[620px] flex-col p-7 md:p-9 ai-studio-card-copy">
               <p className="project-meta label text-violet-200">AI & backend automation · production workflow</p>
               <h3 className="display mt-3 max-w-[14ch] text-4xl leading-[.93] text-white md:text-5xl [text-wrap:balance]">YouTube Auto-Uploader & Autonomous AI Content Studio</h3>
-              <CyberTypingDescription
-                text="A Python automation system for multi-channel monitoring, vertical Shorts, AI-assisted metadata, bilingual workflows, and resilient publishing operations."
-                highlights={["Python automation system", "multi-channel monitoring", "vertical Shorts", "AI-assisted metadata", "bilingual workflows", "publishing operations"]}
-                tone="violet"
-                promptLabel="sys.ai_pipeline"
-                motionPaused={motionPaused}
-                lowDataMode={lowDataMode}
-              />
               <div className="ai-studio-outcome"><span className="ai-studio-outcome-orbit" aria-hidden="true"><i /></span><div><p className="label">Outcome marker</p><b>Autonomous content pipeline</b><em>Ingestion → Shorts → metadata → scheduling</em></div></div><AutomationStudioWalkthrough motionPaused={motionPaused} lowDataMode={lowDataMode} /><button type="button" className="ai-studio-detail-trigger ai-studio-brief-action" onClick={() => setAiContentStudioOpen(true)} aria-haspopup="dialog">Open project brief <ArrowUpRight size={15} /></button></div></article></Reveal>
             <Reveal delay={0.23} className="project-sequence-fourth"><article id="polur-charm" className={`project-card polur-charm-project panel ${gravityProject === "polur-charm" ? "is-gravity-source" : ""}`} tabIndex={0} aria-label="Polur Charm tourism and civic platform case study. Focus or hover to align related capabilities. Use arrow keys to navigate, Enter to open brief." aria-keyshortcuts="ArrowRight ArrowLeft ArrowDown ArrowUp Home End Enter" onKeyDown={(event) => handleWorkProjectKeyDown(event, "polur-charm", 3)} onMouseMove={handleProjectTilt} onMouseEnter={(event) => { hoveredProjectRectRef.current = { el: event.currentTarget, rect: event.currentTarget.getBoundingClientRect() }; setGravityProject("polur-charm"); }} onFocus={() => setGravityProject("polur-charm")} onClick={() => setGravityProject("polur-charm")} onMouseLeave={resetProjectTilt}><LazyProjectImage className="project-art" src="/images/polur-charm-portfolio-art_ee154405.jpg" alt="Cinematic Parvathamalai and Polur travel-civic discovery visual" width={1200} height={750} style={{ aspectRatio: "16 / 10" }} rootMargin="280px 0px" data-offscreen-asset="true" /><div className="project-scrim" /><span className="project-signal">regional discovery</span><span className="project-index">04 / 04</span><ProjectSignalFocus tone="cyan" motionPaused={motionPaused} /><div className="project-caption"><div className="project-caption-head"><span className="label text-[0.5rem] text-cyan-100">Case signal</span><span className="project-metric">24/7 discovery</span></div><p>Travel, civic essentials, and heritage exploration in one guide.</p></div><div className="relative z-10 flex min-h-[560px] flex-col justify-end p-7 md:p-9">
               <p className="project-meta label text-cyan-100">Web development · travel & civic tech</p>
               <h3 className="display mt-3 max-w-[14ch] text-4xl leading-[.93] text-white md:text-5xl [text-wrap:balance]">Polur Charm</h3>
-              <CyberTypingDescription
-                text="An interactive bilingual guide for Polur, Parvathamalai, and nearby heritage destinations—joining local discovery, transit, safety, public services, and gamified trails."
-                highlights={["interactive bilingual guide", "Polur, Parvathamalai", "local discovery, transit", "public services", "gamified trails"]}
-                tone="cyan"
-                promptLabel="sys.civic_hub"
-                motionPaused={motionPaused}
-                lowDataMode={lowDataMode}
-              />
               <ProjectProofMarker value="24" suffix="/7" ringValue={100} label="Discovery access" detail="Transit, civic essentials, and heritage trails in one platform" tone="cyan" motionPaused={motionPaused} /><PolurCharmWalkthrough motionPaused={motionPaused} lowDataMode={lowDataMode} /><CaseSignalReveal id="polur-charm" open={openCaseSignal === "polur-charm"} onToggle={() => setOpenCaseSignal((current) => current === "polur-charm" ? null : "polur-charm")} motionPaused={motionPaused} /><button type="button" className="ai-studio-detail-trigger mt-6" onClick={() => setPolurCharmOpen(true)} aria-haspopup="dialog">Open project brief <ArrowUpRight size={15} /></button><div className="mt-7 flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-5"><span className="label text-[0.57rem] text-white/65">React 19 · TypeScript · TanStack · i18n</span><span className="flex flex-wrap gap-x-4 gap-y-2"><a className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[.13em] text-cyan-100 hover:text-white" href="https://polurcharm.com" target="_blank" rel="noopener noreferrer">Visit live site <ArrowUpRight size={15} /></a><a className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[.13em] text-cyan-100 hover:text-white" href="https://github.com/gokuuchihatamil/polur-charm" target="_blank" rel="noopener noreferrer">Repository <Github size={15} /></a></span></div></div></article></Reveal>
           </div>
         </div>
       </section>
-      <AIContentStudioDialog open={aiContentStudioOpen} onOpenChange={setAiContentStudioOpen} />
-      <PolurCharmDialog open={polurCharmOpen} onOpenChange={setPolurCharmOpen} />
+      {attackStudyOpen ? <Suspense fallback={null}><AttackStudyDialog open={attackStudyOpen} onOpenChange={setAttackStudyOpen} /></Suspense> : null}
+      {deliveryStudyOpen ? <Suspense fallback={null}><DeliveryStudyDialog open={deliveryStudyOpen} onOpenChange={setDeliveryStudyOpen} /></Suspense> : null}
+      {aiContentStudioOpen ? <Suspense fallback={null}><AIContentStudioDialog open={aiContentStudioOpen} onOpenChange={setAiContentStudioOpen} /></Suspense> : null}
+      {polurCharmOpen ? <Suspense fallback={null}><PolurCharmDialog open={polurCharmOpen} onOpenChange={setPolurCharmOpen} /></Suspense> : null}
 
       {/* ========================================================================
           SECTION 03.5: PROJECT COLLECTION — 03.5 / MORE SIGNALS IN THE FIELD (#project-collection)
           ======================================================================== */}
-      <section ref={collectionSectionRef} id="project-collection" className="project-collection-section top-rule w-full max-w-full overflow-x-clip bg-[#0a0911]/90 backdrop-blur-sm py-28 md:py-40">
+      <section ref={collectionSectionRef} id="project-collection" className="project-collection-section top-rule w-full max-w-full overflow-x-clip bg-[#0a0911]/95 pt-28 pb-16 md:pt-40 md:pb-20">
+        <Suspense fallback={null}>
+          <CollectionFieldCanvas motionPaused={motionPaused} lowDataMode={lowDataMode} />
+        </Suspense>
         <div className="container">
           <Reveal>
             <SectionIntro
@@ -3330,41 +3235,14 @@ export default function Home() {
               motionPaused={motionPaused}
             />
           </Reveal>
-          <div className="collection-guidance flex flex-wrap items-center justify-between gap-3" id="collection-guidance" aria-live="polite">
-            <div className="flex items-center gap-3">
-              <span className="collection-guidance-kicker">Browse the hand</span>
-              <span className="collection-guidance-state">
-                {collectionFocus === null
-                  ? "Hover or focus a card to bring its signal forward."
-                  : `Signal 0${collectionFocus + 1} / 04 · ${projectCollection[collectionFocus].title}`}
-              </span>
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="hidden sm:inline-flex items-center gap-1.5 font-mono text-[11px] text-white/50">
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 border border-white/15 text-violet-300">←</kbd>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 border border-white/15 text-violet-300">→</kbd>
-                <span>navigate cards</span>
-                <span className="mx-1 text-white/20">·</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 border border-white/15 text-violet-300">Enter</kbd>
-                <span>open</span>
-                <span className="mx-1 text-white/20">·</span>
-                <kbd className="px-1.5 py-0.5 rounded bg-white/10 border border-white/15 text-violet-300">Esc</kbd>
-                <span>close</span>
-              </span>
-              <span className="collection-guidance-hint">
-                Select for full brief <ArrowUpRight size={13} />
-              </span>
-            </div>
-          </div>
           <div
-            className={`project-collection-stage mt-7 ${collectionFocus !== null ? "is-collection-engaged" : ""}`}
+            className={`project-collection-stage mt-10 ${collectionFocus !== null ? "is-collection-engaged" : ""}`}
             onScroll={handleMobileCollectionScroll}
             onTouchStart={handleMobileCollectionTouchStart}
             onTouchMove={handleMobileCollectionTouchMove}
             onTouchEnd={clearMobileCollectionTouchIntent}
             onTouchCancel={clearMobileCollectionTouchIntent}
             aria-label="Project Collection. Select a project card to view its details."
-            aria-describedby="collection-guidance"
           >
             <span className="collection-selection-pulse" aria-hidden="true" />
             {projectCollection.map((project, index) => (
@@ -3382,13 +3260,7 @@ export default function Home() {
                   index={index}
                   isFocused={collectionFocus === index}
                   isOpening={collectionOpeningIndex === index}
-                  shouldLoadImage={
-                    collectionInView &&
-                    (!isTouchMobile && !isMidRangeDevice
-                      ? true
-                      : index <= collectionDecodeCursor)
-                  }
-                  onImageLoad={() => advanceCollectionDecodeCursor(index)}
+                  shouldLoadImage={collectionInView}
                   motionDisabled={Boolean(reduceMotion || motionPaused || lowDataMode || isTouchMobile)}
                   cardRef={(el) => {
                     collectionCardRefs.current[index] = el;
@@ -3421,157 +3293,174 @@ export default function Home() {
             </span>
           </div>
           <div className="mobile-swipe-hint flex lg:hidden items-center justify-center gap-1.5 text-[11px] font-mono text-violet-300/60 mt-3 mb-2" aria-hidden="true">
-            <span className="animate-pulse">←</span> Swipe to browse collection <span className="animate-pulse">→</span>
+            <span className="motion-safe:animate-pulse">←</span> Swipe to browse collection <span className="motion-safe:animate-pulse">→</span>
           </div>
-          <Reveal delay={0.28}>
-            <p className="collection-footnote">
-              <span className="signal-dot" />
-              Each collection card opens a focused brief. Only MyJob AI Radar includes its supplied public demo; no source-code links are shown.
-            </p>
-          </Reveal>
+          <Suspense fallback={<div className="mt-4 md:mt-6 min-h-[68px] sm:min-h-[76px] md:min-h-[82px]" aria-hidden="true" />}>
+            <FloatingCardSuitsField motionPaused={motionPaused} />
+          </Suspense>
         </div>
       </section>
-      <ProjectCollectionDialog project={activeCollectionProject} loading={collectionDialogLoading} motionPaused={motionPaused} onCloseAutoFocus={() => window.setTimeout(() => document.querySelector<HTMLButtonElement>(`.collection-card-${collectionDialogTriggerIndex.current}`)?.focus(), 0)} onOpenChange={(open) => { if (!open) { setCollectionDialogLoading(false); const staticClose = reduceMotion || motionPaused; window.setTimeout(() => { setActiveCollectionProject(null); if (!staticClose) window.setTimeout(() => document.querySelector<HTMLButtonElement>(`.collection-card-${collectionDialogTriggerIndex.current}`)?.focus(), 24); }, staticClose ? 0 : 260); } }} />
+      {activeCollectionProject || collectionDialogLoading ? (
+        <Suspense fallback={null}>
+          <ProjectCollectionDialog project={activeCollectionProject} collection={projectCollection} loading={collectionDialogLoading} motionPaused={motionPaused} onCloseAutoFocus={() => window.setTimeout(() => document.querySelector<HTMLButtonElement>(`.collection-card-${collectionDialogTriggerIndex.current}`)?.focus(), 0)} onOpenChange={(open) => { if (!open) { setCollectionDialogLoading(false); if (collectionCloseTimer.current !== null) { window.clearTimeout(collectionCloseTimer.current); collectionCloseTimer.current = null; } const staticClose = reduceMotion || motionPaused; collectionCloseTimer.current = window.setTimeout(() => { collectionCloseTimer.current = null; setActiveCollectionProject(null); if (!staticClose) window.setTimeout(() => document.querySelector<HTMLButtonElement>(`.collection-card-${collectionDialogTriggerIndex.current}`)?.focus(), 24); }, staticClose ? 0 : 260); } }} />
+        </Suspense>
+      ) : null}
 
       {/* ========================================================================
           SECTION 04: EXPERIENCE — 04 / LEARNING IN THE WORK (#experience)
           ======================================================================== */}
-      <section id="experience" className="editorial-band container w-full max-w-full overflow-x-clip py-28 md:py-40">
-        <Reveal><SectionIntro index="04" eyebrow="Experience" title="Learning in the work." detail="A growing practice across product design, full-stack delivery, and the systems that connect a polished surface to dependable behaviour." motionPaused={motionPaused} /></Reveal>
-        <div className="experience-layout mt-14 grid gap-12 lg:grid-cols-[1.28fr_.72fr] lg:gap-20">
-          <div className="timeline-list">
-            {experience.map((item, index) => (
-              <Reveal delay={index * 0.08} key={item.company}>
-                <div className="timeline-row">
-                  <TimelineCheckpoint motionPaused={motionPaused} />
-                  <div className="label leading-6">
-                    {item.period}
-                    <br />
-                    <span className="text-[#777285]">{item.place}</span>
-                  </div>
-                  <div>
-                    <h3 className="display text-2xl text-white">{item.role}</h3>
-                    <p className="mt-1 text-sm text-violet-200">{item.company}</p>
-                    <ul className="mt-4 space-y-2.5 text-sm leading-6 text-[#b7b0c1]">
-                      {item.details.map((detail) => (
-                        <li key={detail} className="flex gap-2">
-                          <span className="mt-2 h-1 w-1 shrink-0 bg-violet-300" />
-                          {detail}
-                        </li>
-                      ))}
-                    </ul>
-                    {item.tags && (
-                      <div className="mt-4 flex flex-wrap gap-1.5">
-                        {item.tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/[0.04] border border-white/[0.08] text-violet-200/90"
-                          >
-                            {tag}
-                          </span>
+      <section id="experience" className="editorial-band relative w-full max-w-full overflow-x-clip pt-16 pb-24 md:pt-20 md:pb-32">
+        <Suspense fallback={null}>
+          <ExperienceContoursCanvas motionPaused={motionPaused} lowDataMode={lowDataMode} />
+        </Suspense>
+        <div className="container relative z-10">
+          <Reveal><SectionIntro index="04" eyebrow="Experience" title="Learning in the work." detail="A growing practice across product design, full-stack delivery, and the systems that connect a polished surface to dependable behaviour." motionPaused={motionPaused} /></Reveal>
+          <div className="experience-layout mt-10 grid gap-12 lg:grid-cols-[1.28fr_.72fr] lg:gap-20">
+            <div className="timeline-list">
+              {experience.map((item, index) => (
+                <Reveal delay={index * 0.08} key={item.company}>
+                  <div className="timeline-row">
+                    <TimelineCheckpoint motionPaused={motionPaused} />
+                    <div className="label leading-6">
+                      {item.period}
+                      <br />
+                      <span className="text-[#777285]">{item.place}</span>
+                    </div>
+                    <div>
+                      <h3 className="display text-2xl text-white">{item.role}</h3>
+                      <p className="mt-1 text-sm text-violet-200">{item.company}</p>
+                      <ul className="mt-4 space-y-2.5 text-sm leading-6 text-[#b7b0c1]">
+                        {item.details.map((detail) => (
+                          <li key={detail} className="flex gap-2">
+                            <span className="mt-2 h-1 w-1 shrink-0 bg-violet-300" />
+                            {detail}
+                          </li>
                         ))}
-                      </div>
-                    )}
-                    {"highlights" in item && item.highlights && (
-                      <div className="mt-3.5 grid grid-cols-3 gap-2 rounded-lg border border-white/[0.08] bg-white/[0.02] py-2 px-2.5 text-center">
-                        {item.highlights.map((stat) => (
-                          <div key={stat.label} className="flex flex-col">
-                            <span className="text-xs sm:text-sm font-semibold text-white font-mono">{stat.value}</span>
-                            <span className="text-[9px] text-white/50 uppercase tracking-wider mt-0.5">{stat.label}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                      </ul>
+                      {item.tags && (
+                        <div className="mt-4 flex flex-wrap gap-1.5">
+                          {item.tags.map((tag) => (
+                            <span
+                              key={tag}
+                              className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-white/[0.04] border border-white/[0.08] text-violet-200/90"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      {"highlights" in item && item.highlights && (
+                        <div className="mt-3.5 grid grid-cols-3 gap-2 rounded-lg border border-white/[0.08] bg-white/[0.02] py-2 px-2.5 text-center">
+                          {item.highlights.map((stat) => (
+                            <div key={stat.label} className="flex flex-col">
+                              <span className="text-xs sm:text-sm font-semibold text-white font-mono">{stat.value}</span>
+                              <span className="text-[9px] text-white/50 uppercase tracking-wider mt-0.5">{stat.label}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   </div>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-          <Reveal delay={0.1} className="experience-aside-stack self-start">
-            <ExperienceConnectionMap
-              motionPaused={motionPaused}
-            />
-
-            <div className="panel p-6 md:p-7 mt-6">
-              <div className="flex items-center gap-3">
-                <GraduationCap className="text-violet-300" size={20} />
-                <p className="label">Education</p>
-              </div>
-              <div className="mt-6">
-                <p className="display text-2xl lg:text-3xl leading-tight text-white">B.Tech, Information Technology</p>
-                <p className="mt-2.5 text-sm leading-6 text-[#c2bbce]">Saveetha School of Engineering, Chennai</p>
-                <p className="mt-4 border-l border-violet-400 pl-3 text-sm text-violet-200">09/2021 — 05/2025 · Graduated · CGPA 8.0 / 10.0</p>
-              </div>
-              <div className="mt-6 space-y-2.5 border-t border-white/10 pt-5">
-                <div className="flex justify-between text-sm text-[#aaa4b7]">
-                  <span>HSC</span>
-                  <span className="text-white">80%</span>
-                </div>
-                <div className="flex justify-between text-sm text-[#aaa4b7]">
-                  <span>SSLC</span>
-                  <span className="text-white">79%</span>
-                </div>
-              </div>
+                </Reveal>
+              ))}
             </div>
-          </Reveal>
+            <Reveal delay={0.1} className="experience-aside-stack self-start">
+              <Suspense fallback={<div className="min-h-[320px]" aria-hidden="true" />}>
+                <ExperienceConnectionMap
+                  motionPaused={motionPaused}
+                />
+              </Suspense>
+
+              <div className="panel p-6 md:p-7 mt-6">
+                <div className="flex items-center gap-3">
+                  <GraduationCap className="text-violet-300" size={20} />
+                  <p className="label">Education</p>
+                </div>
+                <div className="mt-6">
+                  <p className="display text-2xl lg:text-3xl leading-tight text-white">B.Tech, Information Technology</p>
+                  <p className="mt-2.5 text-sm leading-6 text-[#c2bbce]">Saveetha School of Engineering, Chennai</p>
+                  <p className="mt-4 border-l border-violet-400 pl-3 text-sm text-violet-200">09/2021 — 05/2025 · Graduated · CGPA 8.0 / 10.0</p>
+                </div>
+                <div className="mt-6 space-y-2.5 border-t border-white/10 pt-5">
+                  <div className="flex justify-between text-sm text-[#aaa4b7]">
+                    <span>HSC</span>
+                    <span className="text-white">80%</span>
+                  </div>
+                  <div className="flex justify-between text-sm text-[#aaa4b7]">
+                    <span>SSLC</span>
+                    <span className="text-white">79%</span>
+                  </div>
+                </div>
+              </div>
+            </Reveal>
+          </div>
         </div>
       </section>
 
       {/* ========================================================================
           SECTION 05: CREDENTIALS — 05 / SIGNALS OF MOMENTUM (#credentials)
           ======================================================================== */}
-      <section id="credentials" className="editorial-band container w-full max-w-full overflow-x-clip py-28 md:py-40">
+      <section id="credentials" className="editorial-band relative w-full max-w-full overflow-x-clip py-28 md:py-40">
+        <Suspense fallback={null}>
+          <CredentialsSignalCanvas motionPaused={motionPaused} lowDataMode={lowDataMode} />
+        </Suspense>
         <span className="signal-thread credential-thread" aria-hidden="true" />
-        <Reveal>
-          <div className="flex flex-wrap items-end justify-between gap-6">
-            <div>
-              <p className="label font-mono text-[11px] text-violet-300 tracking-widest">05 / Credentials</p>
-              <GravityHeading
-                title="Signals of momentum."
-                motionPaused={motionPaused}
-                className="display mt-4 text-4xl text-white md:text-6xl [text-wrap:balance] gravity-heading"
-              />
+        <div className="container relative z-10">
+          <Reveal>
+            <div className="flex flex-wrap items-end justify-between gap-6">
+              <div>
+                <p className="label font-mono text-[11px] text-violet-300 tracking-widest">05 / Credentials</p>
+                <GravityHeading
+                  title="Signals of momentum."
+                  motionPaused={motionPaused}
+                  className="display mt-4 text-4xl text-white md:text-6xl [text-wrap:balance] gravity-heading"
+                />
+              </div>
+              <BriefcaseBusiness className="mb-2 text-violet-300" size={28} />
             </div>
-            <BriefcaseBusiness className="mb-2 text-violet-300" size={28} />
+          </Reveal>
+          <div className="credential-grid relative mt-12 grid gap-px overflow-hidden border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
+            <CredentialSignalScan motionPaused={motionPaused} />
+            {certifications.map((credential, index) => (
+              <Reveal delay={index * 0.06} key={credential.title} className="h-full">
+                <article
+                  className="cert credential-card relative w-full h-full bg-[#0d0b15]/92 text-left flex flex-col justify-between cursor-pointer focus:outline-none focus:ring-2 focus:ring-violet-400"
+                  tabIndex={0}
+                  role="button"
+                  aria-label={`${credential.title}, issued by ${credential.issuer}. Press Enter to view full credential verification brief.`}
+                  onClick={() => setSelectedCredential(credential)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      setSelectedCredential(credential);
+                    }
+                  }}
+                >
+                  <span className="cert-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                  <div className="flex-1">
+                    <p className="label text-violet-200">{credential.issuer}</p>
+                    <p className="display mt-5 text-xl leading-tight text-white">{credential.title}</p>
+                    <p className="mt-3 text-xs text-[#9d96ac]">{credential.meta}</p>
+                  </div>
+                  <div className="credential-cue-row">
+                    <span className="credential-open-cue">Credential record <ArrowUpRight size={12} className="inline ml-1 opacity-70" /></span>
+                  </div>
+                </article>
+              </Reveal>
+            ))}
           </div>
-        </Reveal>
-        <div className="credential-grid relative mt-12 grid gap-px overflow-hidden border border-white/10 bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
-          <CredentialSignalScan motionPaused={motionPaused} />
-          {certifications.map((credential, index) => (
-            <Reveal delay={index * 0.06} key={credential.title} className="h-full">
-              <article
-                className="cert credential-card relative w-full h-full bg-[#0d0b15] text-left flex flex-col justify-between cursor-pointer focus:outline-none focus:ring-2 focus:ring-violet-400"
-                tabIndex={0}
-                role="button"
-                aria-label={`${credential.title}, issued by ${credential.issuer}. Press Enter to view full credential verification brief.`}
-                onClick={() => setSelectedCredential(credential)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ") {
-                    event.preventDefault();
-                    setSelectedCredential(credential);
-                  }
-                }}
-              >
-                <span className="cert-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-                <div className="flex-1">
-                  <p className="label text-violet-200">{credential.issuer}</p>
-                  <p className="display mt-5 text-xl leading-tight text-white">{credential.title}</p>
-                  <p className="mt-3 text-xs text-[#9d96ac]">{credential.meta}</p>
-                </div>
-                <div className="credential-cue-row">
-                  <span className="credential-open-cue">Credential record <ArrowUpRight size={12} className="inline ml-1 opacity-70" /></span>
-                </div>
-              </article>
-            </Reveal>
-          ))}
+          {selectedCredential ? (
+            <Suspense fallback={null}>
+              <CredentialPreviewDialog
+                credential={selectedCredential}
+                open={Boolean(selectedCredential)}
+                onOpenChange={(open) => !open && setSelectedCredential(null)}
+                motionPaused={motionPaused}
+                lowDataMode={lowDataMode}
+              />
+            </Suspense>
+          ) : null}
         </div>
-        <CredentialPreviewDialog
-          credential={selectedCredential}
-          open={Boolean(selectedCredential)}
-          onOpenChange={(open) => !open && setSelectedCredential(null)}
-          motionPaused={motionPaused}
-          lowDataMode={lowDataMode}
-        />
       </section>
 
       {/* ========================================================================
@@ -3666,24 +3555,59 @@ export default function Home() {
     <span>Save Manoj to Contacts (.vcf)</span>
   </button>
 </div></div>
-          <form className="panel p-6 md:p-9" onSubmit={handleContact} onFocusCapture={() => setContactFocused(true)} onBlurCapture={handleContactBlur}><div className="grid gap-5"><div className="flex items-center justify-between gap-4 border-b border-white/10 pb-4"><span className="label text-[0.57rem]">Correspondence / 01</span><button type="button" className="motion-toggle" onClick={() => setMotionPaused((paused) => !paused)} aria-pressed={motionPaused || Boolean(reduceMotion)} aria-label={reduceMotion ? "Background motion is paused by your device setting" : motionPaused ? "Resume background motion" : "Pause background motion"} disabled={Boolean(reduceMotion)}>{motionPaused || reduceMotion ? <Play size={13} /> : <Pause size={13} />}{motionPaused || reduceMotion ? "Motion paused" : "Motion live"}</button></div>
+          <form ref={contactFormRef} className="panel p-6 md:p-9" onSubmit={handleContact} onFocusCapture={() => setContactFocused(true)} onBlurCapture={handleContactBlur}><div className="grid gap-5"><div className="flex items-center justify-between gap-4 border-b border-white/10 pb-4"><span className="label text-[0.57rem]">Correspondence / 01</span><button type="button" className="motion-toggle" onClick={() => setMotionPaused((paused) => { const next = !paused; toast(next ? "Ambient motion paused" : "Ambient motion live", { description: next ? "Background shaders and orbital loops are now static." : "Real-time shaders and orbital signals resumed." }); return next; })} aria-pressed={motionPaused || Boolean(reduceMotion)} aria-label={reduceMotion ? "Background motion is paused by your device setting" : motionPaused ? "Resume background motion" : "Pause background motion"} disabled={Boolean(reduceMotion)}>{motionPaused || reduceMotion ? <Play size={13} /> : <Pause size={13} />}{motionPaused || reduceMotion ? "Motion paused" : "Motion live"}</button></div>
 
-          <label className="block"><span className="label mb-2 block">Your name</span><input className="form-field" required name="name" placeholder="What should I call you?" /></label><label className="block"><span className="label mb-2 block">Email</span><input className="form-field" type="email" required name="email" placeholder="name@company.com" /></label><label className="block"><span className="label mb-2 block">Message</span><textarea className="form-field min-h-36 resize-y" required name="message" value={contactMessage} onChange={(e) => setContactMessage(e.target.value)} placeholder="A few lines about the work, goal, or opportunity..." /></label>
+          <label className="block"><span className="label mb-2 block">Your name</span><input className="form-field" required maxLength={100} name="name" placeholder="What should I call you?" /></label><label className="block"><span className="label mb-2 block">Email</span><input className="form-field" type="email" required maxLength={100} name="email" placeholder="name@company.com" /></label><label className="block"><span className="label mb-2 block">Message</span><textarea className="form-field min-h-36 resize-y" required maxLength={2000} name="message" value={contactMessage} onChange={(e) => setContactMessage(e.target.value.slice(0, 2000))} placeholder="A few lines about the work, goal, or opportunity..." /></label>
 
           {/* Transmission Signal Counter */}
           <div className="flex items-center justify-between text-[11px] text-[#8e859e] -mt-2">
             <span className="flex items-center gap-1.5">
-              <span className={`h-1.5 w-1.5 rounded-full ${contactMessage.trim().length > 10 ? "bg-emerald-400 animate-pulse" : "bg-white/30"}`} />
-              <span>{contactMessage.trim().length > 10 ? "Signal ready to transmit" : "Drafting message"}</span>
+              <span className={`h-1.5 w-1.5 rounded-full ${contactMessage.trim().length > 10 ? "bg-emerald-400 motion-safe:animate-pulse" : "bg-white/30"}`} />
+              <span>{contactMessage.length >= 2000 ? "Character limit reached" : contactMessage.trim().length > 10 ? "Signal ready to transmit" : "Drafting message"}</span>
             </span>
-            <span className="font-mono">{contactMessage.length} / 2000</span>
+            <span className="font-mono tabular-nums">{contactMessage.length} / 2000</span>
           </div>
 
-          <button className="signal-button primary w-full" type="submit">{sent ? "Message prepared" : "Send the note"} <Send size={15} /></button>{sent ? <div className="delivery-status" role="status" aria-live="polite"><CircleCheckBig size={19} /><div><p className="label text-[0.56rem] text-violet-100">Message prepared</p><p className="mt-1 text-xs leading-5 text-[#dfd6f5]">Your email app opened with this note addressed to Manoj. Send it there to complete delivery.</p></div></div> : null}<p className="text-center text-xs leading-5 text-[#827b91]">This form prepares a message in your email client; final delivery is confirmed by your email provider.</p></div></form></div></Reveal></div>
+          <div className="grid gap-3 sm:grid-cols-[1fr_auto]">
+            <button className="signal-button primary w-full whitespace-nowrap" type="submit">{sent ? "Message prepared" : "Send the note"} <Send size={15} /></button>
+            <button
+              className="signal-button whitespace-nowrap px-4"
+              type="button"
+              onClick={handleCopyDraft}
+              title="Copy the formatted message to paste into Gmail, Outlook, or any mail app"
+            >
+              {copiedDraft ? (
+                <>
+                  <Check size={14} className="text-emerald-400" />
+                  <span>Draft copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy size={14} />
+                  <span>Copy draft</span>
+                </>
+              )}
+            </button>
+          </div>
+          {sent ? (
+            <div className="delivery-status" role="status" aria-live="polite">
+              <CircleCheckBig size={19} />
+              <div className="flex-1">
+                <p className="label text-[0.56rem] text-violet-100">Message prepared</p>
+                <p className="mt-1 text-xs leading-5 text-[#dfd6f5]">Your email app opened with this note addressed to Manoj. If it did not open, use Copy draft above to paste it into webmail.</p>
+              </div>
+            </div>
+          ) : null}
+          <p className="text-center text-xs leading-5 text-[#827b91]">This form prepares a note in your email app, or you can copy the formatted draft for any webmail client.</p></div></form></div></Reveal></div>
       </section>
 
-      <footer className="border-t border-white/10 bg-[#08080e] py-7"><div className="container flex flex-col justify-between gap-5 text-xs text-[#8d869a] sm:flex-row sm:items-center"><div className="flex items-center gap-3"><span className="seal-wrap h-9 w-9"><img src="/images/smp-mj-monogram-clear-j_24fbf37a.png" alt="MJ monogram" loading="lazy" decoding="async" /></span><span>© {year} S Manoj Prabhu. Built with intention.</span></div><div className="flex items-center gap-4"><a className="hover:text-violet-200" href="https://github.com/manojprabhu07" target="_blank" rel="noopener noreferrer">GitHub</a><a className="hover:text-violet-200" href="mailto:manojprabhu0707@gmail.com">Email</a><button className="inline-flex items-center gap-1 hover:text-violet-200" onClick={() => scrollToSection("top")}>Back to top <ArrowUpRight size={13} /></button><button className={`footer-star ${footerBurst ? "is-bursting" : ""}`} onClick={triggerFooterBurst} aria-label={reduceMotion ? "Star motion is disabled by your device setting" : motionPaused ? "Star motion is paused" : "Release a closing spark"} disabled={Boolean(reduceMotion || motionPaused)}><Sparkles size={14} /><span className="spark-tooltip">Release spark</span><span className="corner-spark-field" aria-hidden="true">{footerBurst ? Array.from({ length: 8 }, (_, index) => <span key={`${footerBurst}-${index}`} className="corner-spark" style={{ "--spark-angle": `${index * 45}deg` } as React.CSSProperties} />) : null}</span></button></div></div></footer>
-      <div className="mobile-contact-dock" aria-label="Mobile quick actions"><button className="mobile-resume-action" type="button" onClick={downloadResume}><Download size={15} />Résumé</button><button className="mobile-contact-action" type="button" onClick={() => scrollToSection("contact")}><Mail size={16} />Contact</button></div>
+      <footer className="border-t border-white/10 bg-[#08080e] py-7"><div className="container flex flex-col justify-between gap-5 text-xs text-[#8d869a] sm:flex-row sm:items-center"><div className="flex items-center gap-3"><span className="seal-wrap h-9 w-9"><img src="/images/smp-mj-monogram-clear-j_24fbf37a.png" alt="MJ monogram" loading="lazy" decoding="async" /></span><span>© {year} S Manoj Prabhu. Built with intention.</span></div><div className="flex flex-wrap items-center gap-4"><a className="hover:text-violet-200" href="https://github.com/manojprabhu07" target="_blank" rel="noopener noreferrer">GitHub</a><a className="hover:text-violet-200" href="https://www.linkedin.com/in/manojprabhu07" target="_blank" rel="noopener noreferrer">LinkedIn</a><a className="hover:text-violet-200" href="mailto:manojprabhu0707@gmail.com">Email</a><button type="button" className="inline-flex items-center gap-1 hover:text-violet-200" onClick={() => setSharePreviewOpen(true)} aria-haspopup="dialog"><Share2 size={12} aria-hidden="true" /> Share card</button><button type="button" className="inline-flex items-center gap-1 hover:text-violet-200" onClick={() => scrollToSection("top")}>Back to top <ArrowUpRight size={13} /></button><button type="button" className={`footer-star ${footerBurst ? "is-bursting" : ""}`} onClick={triggerFooterBurst} aria-label={reduceMotion ? "Star motion is disabled by your device setting" : motionPaused ? "Star motion is paused" : "Release a closing spark"} disabled={Boolean(reduceMotion || motionPaused)}><Sparkles size={14} /><span className="spark-tooltip">Release spark</span><span className="corner-spark-field" aria-hidden="true">{footerBurst ? Array.from({ length: 8 }, (_, index) => <span key={`${footerBurst}-${index}`} className="corner-spark" style={{ "--spark-angle": `${index * 45}deg` } as React.CSSProperties} />) : null}</span></button></div></div></footer>
+      {sharePreviewOpen ? (
+        <Suspense fallback={null}>
+          <SocialSharePreviewModal open={sharePreviewOpen} onOpenChange={setSharePreviewOpen} />
+        </Suspense>
+      ) : null}
+      <div ref={mobileDockRef} className="mobile-contact-dock" aria-label="Mobile quick actions"><button className="mobile-resume-action" type="button" onClick={downloadResume}><Download size={15} />Résumé</button><button className="mobile-contact-action" type="button" onClick={() => scrollToSection("contact")}><Mail size={16} />Contact</button></div>
     </main>
   );
 }

@@ -59,7 +59,7 @@ export function useLazyImage<T extends HTMLElement = HTMLDivElement>({
   src,
   placeholderSrc,
   enabled = true,
-  rootMargin = "280px 0px",
+  rootMargin = "600px 0px",
   threshold = 0.01,
   onLoad,
 }: UseLazyImageOptions): UseLazyImageReturn<T> {
@@ -95,9 +95,16 @@ export function useLazyImage<T extends HTMLElement = HTMLDivElement>({
     if (isIntersecting) return;
 
     const targetEl = containerRef.current ?? imgRef.current;
-    if (!targetEl) return;
+    if (!targetEl || typeof IntersectionObserver === "undefined") {
+      setIsIntersecting(true);
+      return;
+    }
 
-    if (typeof IntersectionObserver === "undefined") {
+    // Immediate synchronous viewport check so elements already near the viewport never wait a frame
+    const rect = targetEl.getBoundingClientRect();
+    const viewHeight =
+      typeof window !== "undefined" ? window.innerHeight || 900 : 900;
+    if (rect.top <= viewHeight + 600 && rect.bottom >= -600) {
       setIsIntersecting(true);
       return;
     }
@@ -123,7 +130,7 @@ export function useLazyImage<T extends HTMLElement = HTMLDivElement>({
   }, [enabled, isIntersecting, rootMargin, src, threshold]);
 
   const finalizeDecode = useCallback(
-    (img: HTMLImageElement) => {
+    (img: HTMLImageElement | null) => {
       if (!src) return;
       if (decodedImageCache.has(src)) {
         if (!isLoaded) {
@@ -142,7 +149,7 @@ export function useLazyImage<T extends HTMLElement = HTMLDivElement>({
         onLoad?.();
       };
 
-      if (typeof img.decode === "function") {
+      if (img && typeof img.decode === "function") {
         img.decode().then(markReady).catch(markReady);
       } else {
         markReady();
@@ -151,29 +158,44 @@ export function useLazyImage<T extends HTMLElement = HTMLDivElement>({
     [isLoaded, onLoad, src]
   );
 
-  // Check if browser already has the image complete in cache once intersection triggers
-  useEffect(() => {
-    if (!enabled || !isIntersecting || isLoaded) return;
-    const img = imgRef.current;
-    if (img && img.complete && img.naturalWidth > 0) {
-      finalizeDecode(img);
-    }
-  }, [enabled, finalizeDecode, isIntersecting, isLoaded, src]);
-
-  const handleLoad = useCallback(() => {
-    if (!enabled || !isIntersecting) return;
-    const img = imgRef.current;
-    if (img) {
-      finalizeDecode(img);
-    } else {
-      if (src) decodedImageCache.add(src);
-      setIsLoaded(true);
-      onLoad?.();
-    }
-  }, [enabled, finalizeDecode, isIntersecting, onLoad, src]);
-
   const shouldActivateSrc = enabled && isIntersecting;
   const currentSrc = shouldActivateSrc ? src : placeholderSrc;
+
+  // Check if browser already has the target image complete in cache once active src is assigned
+  useEffect(() => {
+    if (!shouldActivateSrc || isLoaded) return;
+    const img = imgRef.current;
+    const attrSrc = img?.getAttribute("src");
+    if (
+      img &&
+      attrSrc === src &&
+      attrSrc !== placeholderSrc &&
+      img.complete &&
+      img.naturalWidth > 0
+    ) {
+      finalizeDecode(img);
+      return;
+    }
+
+    // Fail-safe timer so an image can never get stuck in a blurred or low-opacity placeholder state
+    const fallbackTimer = window.setTimeout(() => {
+      finalizeDecode(imgRef.current);
+    }, 650);
+
+    return () => {
+      window.clearTimeout(fallbackTimer);
+    };
+  }, [finalizeDecode, isLoaded, placeholderSrc, shouldActivateSrc, src]);
+
+  const handleLoad = useCallback(() => {
+    if (!shouldActivateSrc) return;
+    const img = imgRef.current;
+    const attrSrc = img?.getAttribute("src");
+    if (placeholderSrc && attrSrc === placeholderSrc && attrSrc !== src) {
+      return;
+    }
+    finalizeDecode(img);
+  }, [finalizeDecode, placeholderSrc, shouldActivateSrc, src]);
 
   return {
     containerRef,
@@ -211,7 +233,7 @@ export const LazyProjectImage = memo(function LazyProjectImage({
   src,
   alt,
   placeholderSrc = OBSIDIAN_LAZY_PLACEHOLDER,
-  rootMargin = "280px 0px",
+  rootMargin = "600px 0px",
   threshold = 0.01,
   enabled = true,
   onImageLoaded,
@@ -219,7 +241,7 @@ export const LazyProjectImage = memo(function LazyProjectImage({
   style,
   ...rest
 }: LazyProjectImageProps) {
-  const { imgRef, currentSrc, isIntersecting, isLoaded, handleLoad } =
+  const { imgRef, currentSrc, isLoaded, handleLoad } =
     useLazyImage<HTMLImageElement>({
       src,
       placeholderSrc,
@@ -236,7 +258,8 @@ export const LazyProjectImage = memo(function LazyProjectImage({
     alt,
     loading: "lazy",
     decoding: "async",
-    onLoad: isIntersecting ? handleLoad : undefined,
+    onLoad: handleLoad,
+    onError: handleLoad,
     "data-lazy-loaded": isLoaded ? "true" : "false",
     className: `${className} ${isLoaded ? "is-lazy-loaded" : "is-lazy-pending"}`.trim(),
     style,

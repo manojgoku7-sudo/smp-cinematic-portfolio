@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+import { memo, useEffect, useRef, useState, useCallback } from "react";
 import "./CursorPortrait.css";
 
 const BASE = "/frames/";
@@ -7,9 +7,11 @@ const CENTER = `${BASE}center.webp`;
 // Directions clockwise: [up, upperRight, right, lowerRight, down, lowerLeft, left, upperLeft, up]
 const POSES = [1.25, 2.0, 2.5, 3.0, 4.25, 4.75, 5.75, 6.75, 7.5];
 const TWO_PI = Math.PI * 2;
+const CANVAS_W = 896;
+const CANVAS_H = 504;
 const file = (index: number) => `${BASE}frame-${String(index).padStart(3, "0")}.webp`;
 
-export function CursorPortrait({
+export const CursorPortrait = memo(function CursorPortrait({
   paused = false,
   lowData = false,
 }: {
@@ -20,6 +22,14 @@ export function CursorPortrait({
   const rootRef = useRef<HTMLDivElement>(null);
   const [greeting, setGreeting] = useState(false);
   const greetingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const framesRef = useRef<(HTMLImageElement | undefined)[]>(new Array(64));
+  const decodedRef = useRef<boolean[]>(new Array(64).fill(false));
+  const centerImgRef = useRef<HTMLImageElement | null>(null);
+  const pausedRef = useRef(paused);
+  const lowDataRef = useRef(lowData);
+  const resetFnRef = useRef<(() => void) | null>(null);
+  const loadMissingFramesRef = useRef<(() => void) | null>(null);
 
   const greet = useCallback(() => {
     if (greetingTimer.current) clearTimeout(greetingTimer.current);
@@ -33,6 +43,17 @@ export function CursorPortrait({
     };
   }, []);
 
+  // Keep pause / lowData refs synced without tearing down cached portrait frames
+  useEffect(() => {
+    pausedRef.current = paused;
+    lowDataRef.current = lowData;
+    if (paused || lowData) {
+      resetFnRef.current?.();
+    } else {
+      loadMissingFramesRef.current?.();
+    }
+  }, [paused, lowData]);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     const root = rootRef.current;
@@ -42,6 +63,7 @@ export function CursorPortrait({
     if (!ctx) return;
 
     const coarseOnly = matchMedia("(hover: none) and (pointer: coarse)");
+    const finePointer = matchMedia("(pointer: fine)");
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 
     const nav = navigator as Navigator & {
@@ -51,15 +73,13 @@ export function CursorPortrait({
     const cores = nav.hardwareConcurrency ?? 8;
     const memory = nav.deviceMemory ?? 8;
     const saveData = Boolean(nav.connection?.saveData);
-    const isConstrainedDevice =
-      (coarseOnly.matches && window.innerWidth < 768) ||
-      cores <= 2 ||
-      memory <= 2 ||
-      saveData;
+    const isTouchOnly = coarseOnly.matches && !finePointer.matches;
+    const isConstrainedDesktop =
+      !isTouchOnly && (cores <= 2 || memory <= 2 || saveData);
 
-    // On constrained mobile phones, preload a 16-frame subset (stride = 4); on desktop/laptops load all 64 frames
-    const frameStride = isConstrainedDevice ? 4 : 1;
-    const workerCount = isConstrainedDevice ? 2 : 6;
+    // Load all 64 frames on desktop (32 frames on constrained desktops) for crisp, fluid tracking
+    const frameStride = isConstrainedDesktop ? 2 : 1;
+    const workerCount = isConstrainedDesktop ? 2 : 4;
 
     let disposed = false;
     let visible = true;
@@ -69,129 +89,207 @@ export function CursorPortrait({
     let targetAngle = 0;
     let active = false;
     let isNearCenter = true;
-    let currentRenderedIndex = -1;
+    let currentRenderedIndex = -2;
 
     let mouseX = -10000;
     let mouseY = -10000;
     let hasMouse = false;
 
-    // Cache preloaded frame image objects
-    const frames: (HTMLImageElement | undefined)[] = new Array(64);
-    const centerImg = new Image();
-    centerImg.decoding = "async";
-    centerImg.src = CENTER;
+    let docLeft = 0;
+    let docTop = 0;
+    let boxWidth = 0;
+    let boxHeight = 0;
+    let boundsDirty = true;
 
-    const render = (img: HTMLImageElement) => {
-      if (disposed || !ctx) return;
-      ctx.clearRect(0, 0, 1280, 720);
-      ctx.drawImage(img, 0, 0, 1280, 720);
-    };
+    let workersStarted = false;
+    let queueCursor = 0;
+    let idleHandle: number | null = null;
+    let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
 
-    // Draw initial center frame as soon as it loads
-    if (centerImg.complete && centerImg.naturalWidth > 0) {
-      render(centerImg);
-    } else {
-      centerImg.onload = () => {
-        if (!disposed && currentRenderedIndex === -1) {
-          render(centerImg);
+    const frames = framesRef.current;
+    const decoded = decodedRef.current;
+
+    const frameIndices: number[] = [];
+    const seen = new Set<number>();
+    for (const stridePass of [8, 4, 2, frameStride]) {
+      if (stridePass < frameStride) continue;
+      for (let idx = 0; idx < 64; idx += stridePass) {
+        if (!seen.has(idx)) {
+          seen.add(idx);
+          frameIndices.push(idx);
         }
-      };
+      }
     }
 
-    const canTrackMouse = () => !paused && !lowData && !reduced.matches;
+    const updateDocMetrics = () => {
+      const rect = root.getBoundingClientRect();
+      docLeft = rect.left + (window.scrollX || 0);
+      docTop = rect.top + (window.scrollY || 0);
+      boxWidth = rect.width;
+      boxHeight = rect.height;
+      boundsDirty = false;
+    };
+    updateDocMetrics();
 
-    // Find the requested frame or the closest already-loaded frame so gaze responds immediately
-    const getBestLoadedFrame = (targetIdx: number): { index: number; img: HTMLImageElement } | null => {
-      const direct = frames[targetIdx];
-      if (direct && direct.complete && direct.naturalWidth > 0) {
-        return { index: targetIdx, img: direct };
-      }
-      for (let offset = 1; offset < 32; offset++) {
-        const prev = (targetIdx - offset + 64) % 64;
-        const prevImg = frames[prev];
-        if (prevImg && prevImg.complete && prevImg.naturalWidth > 0) {
-          return { index: prev, img: prevImg };
-        }
-        const next = (targetIdx + offset) % 64;
-        const nextImg = frames[next];
-        if (nextImg && nextImg.complete && nextImg.naturalWidth > 0) {
-          return { index: next, img: nextImg };
-        }
+    const renderSingleFrame = (img: HTMLImageElement, indexKey: number) => {
+      if (disposed || !ctx || currentRenderedIndex === indexKey) return;
+      currentRenderedIndex = indexKey;
+      ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+      ctx.drawImage(img, 0, 0, CANVAS_W, CANVAS_H);
+    };
+
+    const canTrackMouse = () =>
+      !pausedRef.current && !lowDataRef.current && !reduced.matches;
+
+    const isFrameReady = (idx: number): HTMLImageElement | null => {
+      const img = frames[idx];
+      if (img && decoded[idx] && img.complete && img.naturalWidth > 0) {
+        return img;
       }
       return null;
     };
 
-    // Build frame index list: load key cardinal/intercardinal frames first so tracking works immediately, then fill in between
-    const frameIndices: number[] = [];
-    if (!lowData && !reduced.matches) {
-      const seen = new Set<number>();
-      for (const stridePass of [8, 4, frameStride]) {
-        if (stridePass < frameStride) continue;
-        for (let idx = 0; idx < 64; idx += stridePass) {
-          if (!seen.has(idx)) {
-            seen.add(idx);
-            frameIndices.push(idx);
-          }
-        }
+    const getBestLoadedFrame = (targetIdx: number): { index: number; img: HTMLImageElement } | null => {
+      const direct = isFrameReady(targetIdx);
+      if (direct) return { index: targetIdx, img: direct };
+      for (let offset = 1; offset < 32; offset++) {
+        const prev = (targetIdx - offset + 64) % 64;
+        const prevImg = isFrameReady(prev);
+        if (prevImg) return { index: prev, img: prevImg };
+        const next = (targetIdx + offset) % 64;
+        const nextImg = isFrameReady(next);
+        if (nextImg) return { index: next, img: nextImg };
       }
-    }
+      return null;
+    };
 
-    let queueCursor = 0;
     const loadSingleFrame = (i: number): Promise<void> =>
       new Promise((resolve) => {
         if (disposed) {
           resolve();
           return;
         }
-        const img = new Image();
+        const existing = frames[i];
+        if (existing && decoded[i] && existing.complete && existing.naturalWidth > 0) {
+          resolve();
+          return;
+        }
+        const img = existing ?? new Image();
         img.decoding = "async";
         frames[i] = img;
+
         const finish = () => {
-          // If cursor is already active and waiting on frames, schedule a draw tick
-          if (!disposed && hasMouse && !isNearCenter && !rafId) {
-            previousTime = performance.now();
+          decoded[i] = true;
+          if (!disposed && canTrackMouse() && hasMouse && !isNearCenter && !rafId) {
+            previousTime = 0;
             rafId = requestAnimationFrame(draw);
           }
           resolve();
         };
-        img.onload = finish;
+
+        const handleLoad = () => {
+          if (typeof img.decode === "function") {
+            img.decode().then(finish).catch(finish);
+          } else {
+            finish();
+          }
+        };
+
+        if (img.complete && img.naturalWidth > 0) {
+          handleLoad();
+          return;
+        }
+        img.onload = handleLoad;
         img.onerror = () => resolve();
-        img.src = file(i);
+        if (!img.src) img.src = file(i);
       });
 
     const loadWorker = async () => {
       while (queueCursor < frameIndices.length && !disposed) {
         const i = frameIndices[queueCursor++];
-        await loadSingleFrame(i);
+        if (!decoded[i]) {
+          await loadSingleFrame(i);
+        }
       }
     };
 
-    for (let w = 0; w < workerCount; w++) {
-      void loadWorker();
+    const startLoadingMissingFrames = (force = false) => {
+      if (workersStarted || lowDataRef.current || reduced.matches) return;
+      if (!force && isTouchOnly) return;
+      workersStarted = true;
+      for (let w = 0; w < workerCount; w++) {
+        void loadWorker();
+      }
+    };
+
+    const scheduleBackgroundPreload = () => {
+      if (workersStarted || isTouchOnly || lowDataRef.current || reduced.matches) return;
+      if (typeof window.requestIdleCallback === "function") {
+        idleHandle = window.requestIdleCallback(() => {
+          idleHandle = null;
+          startLoadingMissingFrames(false);
+        }, { timeout: 1000 });
+      } else {
+        fallbackTimer = setTimeout(() => {
+          fallbackTimer = null;
+          startLoadingMissingFrames(false);
+        }, 300);
+      }
+    };
+
+    loadMissingFramesRef.current = () => startLoadingMissingFrames(false);
+
+    if (!centerImgRef.current) {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = CENTER;
+      centerImgRef.current = img;
+    }
+    const centerImg = centerImgRef.current;
+
+    const handleCenterLoaded = () => {
+      if (disposed) return;
+      if (currentRenderedIndex === -2 && centerImg.complete && centerImg.naturalWidth > 0) {
+        renderSingleFrame(centerImg, -1);
+      }
+      scheduleBackgroundPreload();
+    };
+
+    if (centerImg.complete && centerImg.naturalWidth > 0) {
+      handleCenterLoaded();
+    } else {
+      centerImg.onload = handleCenterLoaded;
     }
 
     function draw(now: number) {
       rafId = 0;
       if (disposed || !visible || !canTrackMouse() || !root) return;
 
-      const dt = previousTime ? Math.min(48, now - previousTime) : 16;
+      const dt = previousTime > 0 ? Math.max(8, Math.min(48, now - previousTime)) : 16;
       previousTime = now;
 
       if (hasMouse) {
-        const bounds = root.getBoundingClientRect();
-        if (bounds.bottom < -50 || bounds.top > window.innerHeight + 50) {
+        if (boundsDirty) {
+          updateDocMetrics();
+        }
+        const scrollY = window.scrollY || 0;
+        const scrollX = window.scrollX || 0;
+        const viewportTop = docTop - scrollY;
+        const viewportBottom = viewportTop + boxHeight;
+
+        if (viewportBottom < -50 || viewportTop > window.innerHeight + 50) {
           return;
         }
 
-        const centerX = bounds.left + bounds.width / 2;
-        const centerY = bounds.top + bounds.height * 0.42;
+        const centerX = docLeft - scrollX + boxWidth / 2;
+        const centerY = viewportTop + boxHeight * 0.42;
 
         const dx = mouseX - centerX;
         const dy = mouseY - centerY;
         const dist = Math.hypot(dx, dy);
 
         // Dead-zone near face center
-        if (dist < bounds.width * 0.12) {
+        if (dist < boxWidth * 0.12) {
           isNearCenter = true;
         } else {
           isNearCenter = false;
@@ -204,12 +302,8 @@ export function CursorPortrait({
       }
 
       if (isNearCenter) {
-        // When near center, smoothly settle to center frame
-        if (currentRenderedIndex !== -1) {
-          currentRenderedIndex = -1;
-          if (centerImg.complete && centerImg.naturalWidth > 0) {
-            render(centerImg);
-          }
+        if (centerImg.complete && centerImg.naturalWidth > 0) {
+          renderSingleFrame(centerImg, -1);
         }
         return;
       }
@@ -220,11 +314,11 @@ export function CursorPortrait({
         Math.cos(targetAngle - currentAngle)
       );
 
-      // Critically damped exponential spring: responsive yet silky smooth
+      // Critically damped exponential spring: responsive yet smooth
       const factor = 1 - Math.exp(-dt / 42);
       currentAngle += delta * factor;
 
-      // Map normalized angle to poses and quantize to nearest preloaded stride frame
+      // Map normalized angle to poses and pick a single crisp frame (zero double-exposure ghosting)
       const norm = ((currentAngle % TWO_PI) + TWO_PI) % TWO_PI;
       const sectorExact = Math.min(7.9999, norm / (Math.PI / 4));
       const start = Math.floor(sectorExact) % 8;
@@ -238,12 +332,10 @@ export function CursorPortrait({
       );
 
       const match = getBestLoadedFrame(desiredIndex);
-      if (match && currentRenderedIndex !== match.index) {
-        currentRenderedIndex = match.index;
-        render(match.img);
+      if (match) {
+        renderSingleFrame(match.img, match.index);
       }
 
-      // Continue animation if angle is still moving or desired frame is still loading
       if (Math.abs(delta) > 0.001 || (match && match.index !== desiredIndex)) {
         rafId = requestAnimationFrame(draw);
       }
@@ -251,19 +343,15 @@ export function CursorPortrait({
 
     function scheduleDraw() {
       if (!canTrackMouse() || !visible || rafId) return;
-      previousTime = performance.now();
+      previousTime = 0;
       rafId = requestAnimationFrame(draw);
     }
 
     function onPointerMove(e: PointerEvent) {
       if (e.pointerType === "touch") return;
-      mouseX = e.clientX;
-      mouseY = e.clientY;
-      hasMouse = true;
-      scheduleDraw();
-    }
-
-    function onMouseMove(e: MouseEvent) {
+      if (!workersStarted) {
+        startLoadingMissingFrames(true);
+      }
       mouseX = e.clientX;
       mouseY = e.clientY;
       hasMouse = true;
@@ -271,7 +359,13 @@ export function CursorPortrait({
     }
 
     function onScroll() {
-      // While scrolling, update gaze relative to current mouse position on next animation frame
+      if (hasMouse && visible && canTrackMouse()) {
+        scheduleDraw();
+      }
+    }
+
+    function onResize() {
+      boundsDirty = true;
       if (hasMouse) {
         scheduleDraw();
       }
@@ -280,29 +374,44 @@ export function CursorPortrait({
     function reset() {
       hasMouse = false;
       isNearCenter = true;
+      active = false;
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = 0;
       }
-      currentRenderedIndex = -1;
       if (centerImg.complete && centerImg.naturalWidth > 0) {
-        render(centerImg);
+        renderSingleFrame(centerImg, -1);
       }
     }
 
-    const observer = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      if (!visible) {
-        reset();
-      } else if (hasMouse) {
-        scheduleDraw();
-      }
-    });
+    resetFnRef.current = reset;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        visible = entry.isIntersecting;
+        boundsDirty = true;
+        root.dataset.offscreen = entry.isIntersecting ? "false" : "true";
+        if (!visible) {
+          reset();
+        } else if (hasMouse) {
+          scheduleDraw();
+        }
+      },
+      { threshold: 0.05 }
+    );
+
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            boundsDirty = true;
+          })
+        : null;
 
     observer.observe(root);
+    resizeObserver?.observe(root);
     window.addEventListener("pointermove", onPointerMove, { passive: true });
-    window.addEventListener("mousemove", onMouseMove, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
     window.addEventListener("blur", reset);
     document.documentElement.addEventListener("mouseleave", reset);
 
@@ -313,19 +422,59 @@ export function CursorPortrait({
 
     return () => {
       disposed = true;
+      resetFnRef.current = null;
+      loadMissingFramesRef.current = null;
+      if (idleHandle !== null && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleHandle);
+      }
+      if (fallbackTimer !== null) {
+        clearTimeout(fallbackTimer);
+      }
       reset();
       observer.disconnect();
+      resizeObserver?.disconnect();
       window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
       window.removeEventListener("blur", reset);
       document.documentElement.removeEventListener("mouseleave", reset);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [paused, lowData]);
+  }, []);
 
   return (
-    <div className="cursor-portrait" ref={rootRef}>
+    <div
+      className={`cursor-portrait ${paused || lowData ? "is-aura-paused" : ""}`}
+      ref={rootRef}
+    >
+      {/* Subtle cosmic halo, orbital rings, and floating stardust around portrait */}
+      <div className="cursor-portrait-aura" aria-hidden="true">
+        <span className="portrait-aura-glow" />
+        <span className="portrait-orbit-ring is-ring-one">
+          <i className="portrait-orbit-photon" />
+        </span>
+        <span className="portrait-orbit-ring is-ring-two">
+          <i className="portrait-orbit-photon is-cyan" />
+        </span>
+        <span className="portrait-stardust is-mote-1" />
+        <span className="portrait-stardust is-mote-2" />
+        <span className="portrait-stardust is-mote-3" />
+        <span className="portrait-stardust is-mote-4" />
+        <span className="portrait-stardust is-mote-5" />
+      </div>
+
+      {/* Layer 2: Subtle 4-point star flares & shooting comet streaks */}
+      <div className="cursor-portrait-constellation" aria-hidden="true">
+        {/* 4-point celestial diamond flares */}
+        <span className="portrait-star-flare is-flare-1" />
+        <span className="portrait-star-flare is-flare-2" />
+        <span className="portrait-star-flare is-flare-3" />
+
+        {/* Subtle shooting comet streaks */}
+        <span className="portrait-comet is-comet-1" />
+        <span className="portrait-comet is-comet-2" />
+      </div>
+
       <button
         type="button"
         className="cursor-portrait-trigger"
@@ -339,15 +488,19 @@ export function CursorPortrait({
           <canvas
             ref={canvasRef}
             className="cursor-portrait-image"
-            width={1280}
-            height={720}
+            width={CANVAS_W}
+            height={CANVAS_H}
             aria-label="Manoj's animated portrait with smooth cursor and scroll gaze tracking"
           />
         </span>
       </button>
       <div className="cursor-portrait-greeting" role="status" aria-live="polite">
-        {greeting && <span>Hi, I’m Manoj 👋</span>}
+        {greeting && (
+          <span>
+            Hi, I’m Manoj <em className="portrait-wave-hand">👋</em>
+          </span>
+        )}
       </div>
     </div>
   );
-}
+});

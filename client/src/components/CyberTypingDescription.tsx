@@ -67,13 +67,12 @@ export function CyberTypingDescription({
 }: CyberTypingDescriptionProps) {
   const reduceMotion = useReducedMotion();
   const shouldAnimate = !reduceMotion && !motionPaused && !lowDataMode;
-  const [displayedLength, setDisplayedLength] = useState(shouldAnimate ? 0 : text.length);
+  const [displayedLength, setDisplayedLength] = useState(text.length);
   const [isTyping, setIsTyping] = useState(false);
-  const [isComplete, setIsComplete] = useState(!shouldAnimate);
+  const [isComplete, setIsComplete] = useState(true);
   const [copied, setCopied] = useState(false);
   
   const containerRef = useRef<HTMLDivElement>(null);
-  const hasTriggeredRef = useRef(false);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
 
   const colors = TONE_STYLES[tone] || TONE_STYLES.cyan;
@@ -90,6 +89,12 @@ export function CyberTypingDescription({
 
   const startTyping = useCallback(() => {
     if (timerRef.current) clearInterval(timerRef.current);
+    if (!shouldAnimate) {
+      setDisplayedLength(text.length);
+      setIsTyping(false);
+      setIsComplete(true);
+      return;
+    }
     
     setDisplayedLength(0);
     setIsTyping(true);
@@ -97,10 +102,11 @@ export function CyberTypingDescription({
 
     let current = 0;
     const total = text.length;
+    const tickInterval = Math.max(32, speed * 2);
 
     timerRef.current = setInterval(() => {
-      // Small randomized burst cadence for authentic cyber packet telemetry feel
-      const increment = Math.random() > 0.85 ? 2 : 1;
+      // Advance in 4-6 character bursts to minimize React state updates while keeping cyber telemetry cadence
+      const increment = Math.random() > 0.5 ? 6 : 4;
       current = Math.min(total, current + increment);
       setDisplayedLength(current);
 
@@ -109,38 +115,17 @@ export function CyberTypingDescription({
         setIsTyping(false);
         setIsComplete(true);
       }
-    }, speed);
-  }, [text, speed]);
+    }, tickInterval);
+  }, [shouldAnimate, text, speed]);
 
-  // Observer to trigger when scrolled into view
   useEffect(() => {
-    if (!shouldAnimate) {
-      setDisplayedLength(text.length);
-      setIsComplete(true);
-      setIsTyping(false);
-      return;
-    }
-
-    const node = containerRef.current;
-    if (!node) return;
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !hasTriggeredRef.current) {
-          hasTriggeredRef.current = true;
-          startTyping();
-        }
-      },
-      { threshold: 0.2 }
-    );
-
-    observer.observe(node);
-
+    setDisplayedLength(text.length);
+    setIsComplete(true);
+    setIsTyping(false);
     return () => {
-      observer.disconnect();
       if (timerRef.current) clearInterval(timerRef.current);
     };
-  }, [shouldAnimate, startTyping, text.length]);
+  }, [text]);
 
   const handleReplay = (e: React.MouseEvent) => {
     e.stopPropagation();

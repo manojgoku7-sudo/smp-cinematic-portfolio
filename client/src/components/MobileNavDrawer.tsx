@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { useFocusTrap } from "@/hooks/useFocusTrap";
 import {
   X,
   ArrowUpRight,
@@ -10,8 +11,8 @@ import {
   Copy,
   Check,
   Compass,
+  Share2,
   Sparkles,
-  Terminal,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -22,8 +23,8 @@ export interface MobileNavDrawerProps {
   activeSection: string;
   onSelectSection: (id: string) => void;
   onOpenRecruiterReview: () => void;
-  onOpenTerminal?: () => void;
   onDownloadResume?: () => void;
+  onOpenSharePreview?: () => void;
   motionPaused: boolean;
 }
 
@@ -34,14 +35,21 @@ export function MobileNavDrawer({
   activeSection,
   onSelectSection,
   onOpenRecruiterReview,
-  onOpenTerminal,
   onDownloadResume,
+  onOpenSharePreview,
   motionPaused,
 }: MobileNavDrawerProps) {
   const reduceMotion = useReducedMotion();
   const staticMotion = Boolean(reduceMotion || motionPaused);
 
   const [copiedEmail, setCopiedEmail] = useState(false);
+  const drawerRef = useRef<HTMLElement>(null);
+
+  useFocusTrap(drawerRef, {
+    isActive: isOpen,
+    onEscape: onClose,
+    initialFocusSelector: "#mobile-nav-close-button",
+  });
 
   // Lock body scroll when mobile drawer is open
   useEffect(() => {
@@ -63,24 +71,54 @@ export function MobileNavDrawer({
     }
   }, [isOpen]);
 
-  // Handle Escape key to dismiss drawer
+  // Dismiss drawer automatically when resizing to desktop
   useEffect(() => {
     if (!isOpen) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+    const desktopQuery = window.matchMedia("(min-width: 1024px)");
+    const handleViewportChange = (event: MediaQueryListEvent) => {
+      if (event.matches) {
         onClose();
       }
     };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
+    desktopQuery.addEventListener("change", handleViewportChange);
+    return () => {
+      desktopQuery.removeEventListener("change", handleViewportChange);
+    };
   }, [isOpen, onClose]);
 
-  const handleCopyEmail = (e: React.MouseEvent) => {
+  const handleCopyEmail = async (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    navigator.clipboard.writeText("manojprabhu0707@gmail.com");
+    const email = "manojprabhu0707@gmail.com";
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(email);
+      copied = true;
+    } catch {
+      try {
+        const helper = document.createElement("textarea");
+        helper.value = email;
+        helper.setAttribute("readonly", "");
+        helper.style.position = "fixed";
+        helper.style.opacity = "0";
+        document.body.appendChild(helper);
+        helper.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(helper);
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      toast.error("Could not copy automatically", {
+        description: email,
+      });
+      return;
+    }
     setCopiedEmail(true);
-    toast.success("Email copied to clipboard: manojprabhu0707@gmail.com");
+    toast.success("Email copied to clipboard", {
+      description: `${email} · Ready to paste.`,
+    });
     setTimeout(() => {
       setCopiedEmail(false);
     }, 2400);
@@ -97,7 +135,7 @@ export function MobileNavDrawer({
   return (
     <AnimatePresence>
       {isOpen && (
-        <div className="fixed inset-0 z-[140] md:hidden" role="dialog" aria-modal="true" aria-label="Mobile navigation">
+        <div className="fixed inset-0 z-[140]" role="dialog" aria-modal="true" aria-label="Mobile navigation">
           {/* Frosted Backdrop Overlay with Smooth Blur */}
           <motion.div
             id="mobile-nav-backdrop"
@@ -112,6 +150,7 @@ export function MobileNavDrawer({
 
           {/* Slide-out Obsidian Glass Drawer */}
           <motion.aside
+            ref={drawerRef}
             id="mobile-nav-drawer"
             className="mobile-drawer-glass fixed top-0 right-0 bottom-0 z-[150] w-[min(345px,90vw)] h-full flex flex-col justify-between overflow-y-auto overscroll-contain shadow-[-16px_0_60px_rgba(0,0,0,0.8)]"
             initial={staticMotion ? false : { x: "100%", opacity: 0.85 }}
@@ -153,7 +192,7 @@ export function MobileNavDrawer({
                       S Manoj Prabhu
                     </span>
                     <span className="text-[10px] font-mono text-violet-300/80 tracking-wide uppercase flex items-center gap-1.5 mt-0.5">
-                      <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      <span className="inline-block h-1.5 w-1.5 rounded-full bg-emerald-400 motion-safe:animate-pulse" />
                       Systems &amp; UI
                     </span>
                   </div>
@@ -244,45 +283,20 @@ export function MobileNavDrawer({
                     </span>
                     <div className="text-left">
                       <p className="text-xs font-semibold text-white tracking-tight">Recruiter Review Path</p>
-                      <p className="text-[10px] text-violet-200/70">Curated 3-step candidate brief</p>
+                      <p className="text-[10px] text-violet-200/70">Curated 4-step candidate brief</p>
                     </div>
                   </div>
                   <ChevronRight size={14} className="text-violet-300/60 shrink-0" />
                 </button>
-
-                {/* Developer Terminal */}
-                {onOpenTerminal && (
-                  <button
-                    type="button"
-                    id="mobile-nav-terminal-btn"
-                    className="mobile-drawer-action-btn terminal"
-                    onClick={() => {
-                      onClose();
-                      setTimeout(onOpenTerminal, 120);
-                    }}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span className="p-1.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 shrink-0">
-                        <Terminal size={14} />
-                      </span>
-                      <div className="text-left">
-                        <p className="text-xs font-semibold text-white tracking-tight">Interactive Terminal</p>
-                        <p className="text-[10px] text-emerald-200/70">CLI developer shell • Try commands</p>
-                      </div>
-                    </div>
-                    <ChevronRight size={14} className="text-emerald-300/60 shrink-0" />
-                  </button>
-                )}
 
                 {/* Download Résumé */}
                 {onDownloadResume && (
                   <button
                     type="button"
                     id="mobile-nav-resume-btn"
-                    className="mobile-drawer-action-btn neutral"
+                    className="mobile-drawer-action-btn neutral min-h-[44px]"
                     onClick={() => {
                       onDownloadResume();
-                      toast.success("Downloading S Manoj Prabhu Résumé");
                     }}
                   >
                     <div className="flex items-center gap-2.5">
@@ -291,10 +305,34 @@ export function MobileNavDrawer({
                       </span>
                       <div className="text-left">
                         <p className="text-xs font-semibold text-white tracking-tight">Download Résumé</p>
-                        <p className="text-[10px] text-white/60">Verified copy • Plain text</p>
+                        <p className="text-[10px] text-white/60">Verified PDF résumé</p>
                       </div>
                     </div>
                     <ArrowUpRight size={14} className="text-white/40 shrink-0" />
+                  </button>
+                )}
+
+                {/* Share Portfolio Card */}
+                {onOpenSharePreview && (
+                  <button
+                    type="button"
+                    id="mobile-nav-share-btn"
+                    className="mobile-drawer-action-btn neutral min-h-[44px]"
+                    onClick={() => {
+                      onClose();
+                      setTimeout(onOpenSharePreview, 120);
+                    }}
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="p-1.5 rounded-md bg-white/10 text-violet-200 border border-white/15 shrink-0">
+                        <Share2 size={14} />
+                      </span>
+                      <div className="text-left">
+                        <p className="text-xs font-semibold text-white tracking-tight">Share Portfolio Card</p>
+                        <p className="text-[10px] text-white/60">1200×630 preview • Copy link</p>
+                      </div>
+                    </div>
+                    <ChevronRight size={14} className="text-white/40 shrink-0" />
                   </button>
                 )}
               </div>
@@ -312,6 +350,7 @@ export function MobileNavDrawer({
                     onClick={handleCopyEmail}
                     className="inline-flex items-center gap-1 text-[11px] text-violet-300 hover:text-white transition-colors cursor-pointer"
                     title="Copy email address"
+                    aria-label="Copy email address"
                   >
                     {copiedEmail ? (
                       <>

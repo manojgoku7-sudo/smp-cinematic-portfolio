@@ -1,4 +1,4 @@
-import { FC, useState, useRef, useEffect, useCallback, MouseEvent, FocusEvent } from "react";
+import { FC, useState, useRef, useEffect, useCallback, MouseEvent } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 
 export interface MagneticNavProps {

@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Code2,
@@ -270,7 +270,26 @@ export function ExperienceConnectionMap({
   motionPaused,
 }: ExperienceConnectionMapProps) {
   const reduceMotion = useReducedMotion();
-  const staticMotion = Boolean(reduceMotion || motionPaused);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isInView, setIsInView] = useState(false);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setIsInView(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsInView(entry.isIntersecting);
+      },
+      { rootMargin: "200px 0px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const staticMotion = Boolean(reduceMotion || motionPaused || !isInView);
 
   const [selectedRoleIndex, setSelectedRoleIndex] = useState(initialRoleIndex);
   const [hoveredSkillId, setHoveredSkillId] = useState<string | null>(null);
@@ -300,6 +319,7 @@ export function ExperienceConnectionMap({
 
   return (
     <div
+      ref={containerRef}
       id="skills-role-radar-card"
       className="experience-connection-map-redesign"
       aria-label="Interactive skills and role connection matrix"

@@ -1,4 +1,4 @@
-import React from "react";
+import { memo, useRef } from "react";
 import { useGlobalPointer } from "@/hooks/useGlobalPointer";
 
 interface AmbientBackgroundProps {
@@ -7,18 +7,22 @@ interface AmbientBackgroundProps {
   lowDataMode?: boolean;
 }
 
-export function AmbientBackground({
+export const AmbientBackground = memo(function AmbientBackground({
   motionPaused = false,
   reduceMotion = false,
   lowDataMode = false,
 }: AmbientBackgroundProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+
   useGlobalPointer({
+    targetRef: containerRef,
     paused: motionPaused,
     disabled: reduceMotion || lowDataMode,
   });
 
   return (
     <div
+      ref={containerRef}
       className={`ambient-cinematic-bg ${motionPaused ? "is-motion-paused" : ""} ${
         lowDataMode ? "is-low-data" : ""
       }`}
@@ -31,4 +35,4 @@ export function AmbientBackground({
       <div className="ambient-vignette" />
     </div>
   );
-}
+});

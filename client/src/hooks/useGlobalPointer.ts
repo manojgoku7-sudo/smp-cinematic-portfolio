@@ -1,6 +1,8 @@
-import { useEffect, useRef } from "react";
+import { RefObject, useEffect, useRef } from "react";
 
 export interface UseGlobalPointerOptions {
+  /** Target element ref to receive CSS custom properties (avoids :root full-DOM style recalculation) */
+  targetRef?: RefObject<HTMLElement | null>;
   /** Pause interpolation updates without tearing down listeners */
   paused?: boolean;
   /** Disable pointer tracking and reset CSS variables to viewport center */
@@ -11,11 +13,12 @@ export interface UseGlobalPointerOptions {
 
 /**
  * Tracks mouse/pointer X/Y coordinates on `document` and coalesces updates via
- * `requestAnimationFrame`, writing global CSS custom properties (`--pointer-x`,
+ * `requestAnimationFrame`, writing CSS custom properties (`--pointer-x`,
  * `--pointer-y`, `--cursor-pos-x`, `--cursor-pos-y`, `--bg-shift-x`, `--bg-shift-y`)
- * onto `document.documentElement` for zero-re-render, GPU-composited follow effects.
+ * onto the isolated `targetRef` container for zero-re-render, GPU-composited follow effects.
  */
 export function useGlobalPointer({
+  targetRef,
   paused = false,
   disabled = false,
   damping = 0.12,
@@ -32,7 +35,6 @@ export function useGlobalPointer({
       return;
     }
 
-    const rootStyle = document.documentElement.style;
     const initCenterX = (window.innerWidth || 1280) * 0.5;
     const initCenterY = (window.innerHeight || 800) * 0.5;
 
@@ -44,6 +46,9 @@ export function useGlobalPointer({
     }
 
     const writeVariables = (x: number, y: number) => {
+      const targetEl = targetRef?.current;
+      if (!targetEl) return;
+      const targetStyle = targetEl.style;
       const width = window.innerWidth || 1;
       const height = window.innerHeight || 1;
       const pctX = (x / width) * 100;
@@ -53,12 +58,12 @@ export function useGlobalPointer({
       const shiftX = normX * 38;
       const shiftY = normY * 30;
 
-      rootStyle.setProperty("--pointer-x", `${x.toFixed(1)}px`);
-      rootStyle.setProperty("--pointer-y", `${y.toFixed(1)}px`);
-      rootStyle.setProperty("--cursor-pos-x", `${pctX.toFixed(2)}%`);
-      rootStyle.setProperty("--cursor-pos-y", `${pctY.toFixed(2)}%`);
-      rootStyle.setProperty("--bg-shift-x", `${shiftX.toFixed(2)}px`);
-      rootStyle.setProperty("--bg-shift-y", `${shiftY.toFixed(2)}px`);
+      targetStyle.setProperty("--pointer-x", `${x.toFixed(1)}px`);
+      targetStyle.setProperty("--pointer-y", `${y.toFixed(1)}px`);
+      targetStyle.setProperty("--cursor-pos-x", `${pctX.toFixed(2)}%`);
+      targetStyle.setProperty("--cursor-pos-y", `${pctY.toFixed(2)}%`);
+      targetStyle.setProperty("--bg-shift-x", `${shiftX.toFixed(2)}px`);
+      targetStyle.setProperty("--bg-shift-y", `${shiftY.toFixed(2)}px`);
     };
 
     if (disabled) {
@@ -78,7 +83,7 @@ export function useGlobalPointer({
       if (!paused) {
         const diffX = targetX.current - currentX.current;
         const diffY = targetY.current - currentY.current;
-        const isMoving = Math.abs(diffX) > 0.15 || Math.abs(diffY) > 0.15;
+        const isMoving = Math.abs(diffX) > 0.25 || Math.abs(diffY) > 0.25;
 
         if (isMoving) {
           currentX.current += diffX * damping;
@@ -119,10 +124,6 @@ export function useGlobalPointer({
       handleCoords(event.clientX, event.clientY);
     };
 
-    const onMouseMove = (event: MouseEvent) => {
-      handleCoords(event.clientX, event.clientY);
-    };
-
     const onMouseLeave = () => {
       targetX.current = (window.innerWidth || 1280) * 0.5;
       targetY.current = (window.innerHeight || 800) * 0.5;
@@ -130,7 +131,6 @@ export function useGlobalPointer({
     };
 
     document.addEventListener("pointermove", onPointerMove, { passive: true });
-    document.addEventListener("mousemove", onMouseMove, { passive: true });
     document.addEventListener("mouseleave", onMouseLeave, { passive: true });
 
     // Initialize CSS variables on mount
@@ -144,8 +144,7 @@ export function useGlobalPointer({
         rafId.current = null;
       }
       document.removeEventListener("pointermove", onPointerMove);
-      document.removeEventListener("mousemove", onMouseMove);
       document.removeEventListener("mouseleave", onMouseLeave);
     };
-  }, [paused, disabled, damping]);
+  }, [targetRef, paused, disabled, damping]);
 }
