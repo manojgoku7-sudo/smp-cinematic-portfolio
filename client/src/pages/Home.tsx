@@ -37,6 +37,9 @@ const ExperienceContoursCanvas = lazy(() =>
 const CollectionFieldCanvas = lazy(() =>
   import("@/components/CollectionFieldCanvas").then((m) => ({ default: m.CollectionFieldCanvas }))
 );
+const MjLogoCometOverlay = lazy(() =>
+  import("@/components/MjLogoCometOverlay").then((m) => ({ default: m.MjLogoCometOverlay }))
+);
 const CredentialPreviewDialog = lazy(() =>
   import("@/components/PortfolioBriefDialogs").then((m) => ({ default: m.CredentialPreviewDialog }))
 );
@@ -581,91 +584,105 @@ function scrollToSection(id: string) {
 }
 
 async function downloadResume() {
-  const possiblePdfs = ["/S_Manoj_Prabhu_Resume.pdf"];
+  const pdfPath = "/S_Manoj_Prabhu_Resume.pdf";
+  const versionedPdfPath = `${pdfPath}?v=2026-04-b`;
+  const fileName = "S_Manoj_Prabhu_Resume.pdf";
 
-  for (const pdfPath of possiblePdfs) {
-    try {
-      const res = await fetch(pdfPath, { method: "HEAD" });
-      const contentType = res.headers.get("content-type") || "";
-      if (res.ok && !contentType.includes("text/html")) {
-        const fileName = pdfPath.replace(/^\//, "");
+  try {
+    const res = await fetch(versionedPdfPath, {
+      method: "GET",
+      cache: "no-store",
+      credentials: "same-origin",
+    });
+    if (res.ok) {
+      const buffer = await res.arrayBuffer();
+      const header = new Uint8Array(buffer, 0, Math.min(5, buffer.byteLength));
+      const isValidPdf =
+        header.length === 5 &&
+        header[0] === 0x25 && // %
+        header[1] === 0x50 && // P
+        header[2] === 0x44 && // D
+        header[3] === 0x46 && // F
+        header[4] === 0x2d; // -
+
+      if (isValidPdf) {
+        const pdfBlob = new Blob([buffer], { type: "application/pdf" });
+        const blobUrl = URL.createObjectURL(pdfBlob);
         const anchor = document.createElement("a");
-        anchor.href = pdfPath;
+        anchor.href = blobUrl;
         anchor.download = fileName;
+        anchor.rel = "noopener noreferrer";
         document.body.appendChild(anchor);
         anchor.click();
         anchor.remove();
+        window.setTimeout(() => URL.revokeObjectURL(blobUrl), 30000);
         toast.success("Résumé PDF downloaded", {
           description: `${fileName} · Saved to your device.`,
         });
         return;
       }
-    } catch {
-      // Continue to next check
     }
+  } catch {
+    // Fall back to plain-text résumé below
   }
 
   const resume = `S MANOJ PRABHU
-Frontend Developer | UI/UX Designer | Java Developer
+Java Developer | UI/UX Developer | Python Developer
 
 CONTACT
 Email: manojprabhu0707@gmail.com
 Phone: +91 9677518268
-Location: Polur, Tamil Nadu, India
+Location: Polur, Tamil Nadu
+Portfolio: https://manoj-prabhu-portfolio.pages.dev
 GitHub: https://github.com/manojprabhu07
 LinkedIn: https://www.linkedin.com/in/manojprabhu07
 
-PROFILE
-Frontend Developer and UI/UX Designer specialising in React, Figma, Java/Spring Boot, and applied Machine Learning. Engineering graduate with hands-on experience building production interfaces, RESTful microservices, and predictive ML models.
+PROFESSIONAL SUMMARY
+Software developer specializing in Java, UI/UX, and Python with hands-on experience building full-stack and backend applications using Java, Spring Boot, RESTful APIs, and MySQL. Proven ability to design intuitive, user-centric interfaces in Figma (15+ production-ready screens and 20+ reusable UI components) and apply Python and Scikit-learn for Machine Learning (up to 85% classification accuracy).
 
-EDUCATION
-B.Tech in Information Technology
-Saveetha School of Engineering, Chennai (09/2021 — 05/2025 · Graduated)
-• Cumulative GPA: 8.0 / 10.0
-• Higher Secondary Certificate (HSC): 80%
-• Secondary School Leaving Certificate (SSLC): 79%
+INTERNSHIP EXPERIENCE
+1. Project Intern — Infosys Springboard (Internship 6.0) (09/2025 – 11/2025 | Remote)
+   Repository: https://github.com/manojprabhu07/-SmartRide---Dynamic-Ride-Sharing-and-Carpooling-Platform
+   • Built a full-stack Dynamic Ride Sharing and Carpooling Platform using Java, Spring Boot, Spring Data JPA, and MySQL.
+   • Implemented and tested 8+ RESTful APIs (Postman) for user registration, trip matching, booking, and route tracking.
 
-EXPERIENCE & INTERNSHIPS
-1. Project Intern — Infosys Springboard · Internship 6.0 (09/2025 — 11/2025 | Remote)
-   • Built a full-stack Dynamic Ride Sharing and Carpooling Platform using Java, Spring Boot, and MySQL.
-   • Implemented 8+ RESTful APIs for user registration, trip matching, booking, and route tracking.
+2. UI/UX Design Intern — Fluezen Technology (01/2024 – 03/2024 | Chennai, Tamil Nadu)
+   • Designed and delivered 10+ mobile and web UI screens in Figma within a 2-month sprint.
+   • Conducted usability testing across 3 iterative design cycles, reducing handoff time by ~25%.
 
-2. UI/UX Design Intern — Fluezen Technology (01/2024 — 03/2024 | Chennai, Tamil Nadu)
-   • Designed and delivered 10+ mobile and web UI screens in Figma within a two-month sprint.
-   • Conducted usability testing across 3 iterative design cycles, reducing handoff time by approximately 25%.
-
-3. UI/UX Design Intern — Kaashiv Infotech (06/2023 — 08/2023 | Chennai, Tamil Nadu)
+3. UI/UX Design Intern — Kaashiv Infotech (06/2023 – 08/2023 | Chennai, Tamil Nadu)
    • Developed a Figma component library of 20+ UI elements, reducing screen design time by 30%.
    • Designed mobile application screens applying Material Design principles and 8-point grid systems.
 
+EDUCATION
+B.Tech – Information Technology, Saveetha School of Engineering (09/2021 – 2025 · Graduated)
+Chennai, Tamil Nadu | CGPA: 8.0 / 10.0
+• HSC – 80% (01/2020 – 05/2021)
+• SSLC – 79% (03/2018 – 05/2019)
+
 TECHNICAL SKILLS
-• Languages: Java, JavaScript, Python, SQL
-• Frontend: HTML5, CSS3, React, Tailwind CSS
-• UI / UX: Figma, Wireframing, Prototyping, Design Systems
-• Backend: Spring Boot, REST API, MySQL
-• Tools & Delivery: Git, GitHub, VS Code, Firebase, Oracle APEX, Agile, Scrum
-• Applied ML: XGBoost, SVM, Logistic Regression
+• Languages: Java, Python, JavaScript, SQL
+• Backend: Spring Boot, Spring Data JPA, Hibernate, REST API
+• UI/UX: Figma, Wireframing, Prototyping
+• Frontend: HTML5, CSS3, React
+• ML: Pandas, NumPy, Scikit-learn, XGBoost, SVM
+• Cloud & DB: MySQL, Oracle APEX, Firebase Realtime DB
+• Tools: Git, GitHub, Maven, Postman, VS Code
+• Core & Agile: OOP, JDBC, Agile, Scrum
 
-FEATURED PROJECTS
-1. Prediction of Perpetration Attack (Machine Learning · Python)
-   • Evaluated supervised classifiers for network intrusion pattern detection; XGBoost achieved 85% accuracy.
-   • Repository: https://github.com/manojprabhu07/Research-Papers-Final-Year-Project
+PROJECTS
+1. Prediction of Perpetration Attack – Machine Learning (01/2024 – 04/2024)
+   Repository: https://github.com/manojprabhu07/Research-Papers-Final-Year-Project
+   • Built and evaluated 4 ML models (XGBoost, SVM, Logistic Regression, Gradient Boosting) using Python, Pandas, NumPy, and Scikit-learn, achieving 85% classification accuracy on a cybersecurity dataset.
 
-2. Food Delivery Mobile App (Mobile UI/UX · Figma)
-   • Mapped multi-step mobile ordering journey across 15+ production-ready screens with 8-point grid system.
-
-3. YouTube Auto-Uploader & Autonomous AI Content Studio
-   • Autonomous cloud media automation engine built with Python, FFmpeg, and multi-tier API pipelines.
-
-4. Polur Charm Civic & Tourism Platform
-   • Bilingual regional discovery and 24/7 transit platform built with React 19, TypeScript, and Tailwind CSS.
-   • Live: https://polurcharm.com | Repository: https://github.com/gokuuchihatamil/polur-charm
+2. UI/UX Design – Food Delivery Mobile App (Figma) (06/2023 – 08/2023)
+   • Designed 15+ production-ready screens (onboarding, discovery, cart, order tracking) following Material Design guidelines, refined through 2 structured usability review cycles.
 
 CERTIFICATIONS
-• Oracle APEX Cloud Developer Professional (1Z0-771) — Oracle
-• Artificial Intelligence Fundamentals (SkillsBuild) — IBM
-• Introduction to IoT — NPTEL
-• Springboard Internship 6.0 Certificate — Infosys
+• Oracle APEX Cloud Developer Professional (1Z0-771)
+• Artificial Intelligence Fundamentals – IBM SkillsBuild
+• Introduction to IoT – NPTEL
+• Infosys Springboard – Internship 6.0 Certificate
 `;
 
   const blob = new Blob([resume], { type: "text/plain;charset=utf-8" });
@@ -3168,7 +3185,7 @@ export default function Home() {
           SECTION 03: SELECTED WORK — 03 / PROOF OF PRACTICE (#work)
           ======================================================================== */}
       <section id="work" className="editorial-band top-rule w-full max-w-full overflow-x-clip bg-[#0d0b15]/95 py-28 md:py-40" onPointerDown={createProjectPulse} onPointerMove={followProjectFinder} onPointerLeave={resetProjectFinder}>
-        <div className="project-atmosphere" aria-hidden="true"><LazyProjectImage className="project-seal-ghost" src="/images/smp-mj-monogram-clear-j_24fbf37a.png" alt="" rootMargin="300px 0px" data-offscreen-asset="true" /><span className="project-signal-wave" />{projectPulses.map((pulse) => <span key={pulse.id} className="project-pulse" style={{ left: `${pulse.x}%`, top: `${pulse.y}%` }} />)}<span ref={projectFinderRef} className="project-orbital-finder"><i /><i /></span></div>
+        <div className="project-atmosphere" aria-hidden="true"><div className="project-seal-stage"><LazyProjectImage className="project-seal-ghost" src="/images/smp-mj-monogram-clear-j_24fbf37a.png" alt="" rootMargin="300px 0px" data-offscreen-asset="true" /><Suspense fallback={null}><MjLogoCometOverlay motionPaused={motionPaused} lowDataMode={lowDataMode} /></Suspense></div><span className="project-signal-wave" />{projectPulses.map((pulse) => <span key={pulse.id} className="project-pulse" style={{ left: `${pulse.x}%`, top: `${pulse.y}%` }} />)}<span ref={projectFinderRef} className="project-orbital-finder"><i /><i /></span></div>
         <div className="container relative z-10"><Reveal><SectionIntro index="03" eyebrow="Selected work" title="Proof of practice." detail="Four focused project studies across applied machine learning, mobile product design, autonomous content operations, and civic discovery." motionPaused={motionPaused} /></Reveal>
           <nav className="mobile-project-nav" aria-label="Project study navigation"><span className="mobile-project-label">Jump to study</span><button type="button" onClick={() => scrollToSection("attack-study")}>01 Attack model</button><button type="button" onClick={() => scrollToSection("delivery-study")}>02 Delivery app</button><button type="button" onClick={() => scrollToSection("ai-content-studio")}>03 AI studio</button><button type="button" onClick={() => scrollToSection("polur-charm")}>04 Polur Charm</button></nav>
           <Suspense fallback={<div className="hidden lg:block min-h-[260px]" aria-hidden="true" />}>
