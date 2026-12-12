@@ -139,6 +139,7 @@ const MJ_GUIDE_PATH_D = (() => {
 
 const LAP_DURATION_SEC = 2.55;
 const TAIL_ARC_FRACTION = 0.22;
+const WAKE_ARC_FRACTION = 0.64;
 const PROFILE_LUT_SIZE = 256;
 const COLOR_LUT_SIZE = 256;
 /**
@@ -161,8 +162,16 @@ interface CompiledRun {
   endS: number;
 }
 
+interface SharpPeak {
+  s: number;
+  x: number; // normalized 0..1
+  y: number; // normalized 0..1
+  weight: number;
+}
+
 interface CompiledContour {
   runs: CompiledRun[];
+  sharpPeaks: SharpPeak[];
   peakLut: Float32Array; // 0..1 sharp-corner flare intensity
   speedLut: Float32Array; // ultra-fluid velocity profile (zero corner hitching)
 }
@@ -210,8 +219,8 @@ function compileContour(): CompiledContour {
   lastRun.endS = 1;
   lastRun.cumS[lastRun.cumS.length - 1] = 1;
 
-  // Detect sharp geometric peaks for smooth luminous star flares
-  const sharpPeaks: Array<{ s: number; weight: number }> = [];
+  // Detect sharp geometric peaks for smooth luminous star flares & phosphor embers
+  const sharpPeaks: SharpPeak[] = [];
   const runCount = runs.length;
   for (let r = 0; r < runCount; r++) {
     const prev = runs[(r - 1 + runCount) % runCount];
@@ -230,7 +239,7 @@ function compileContour(): CompiledContour {
     const turnAngle = Math.acos(dot);
     if (turnAngle > 0.62) {
       const weight = Math.min(1, (turnAngle - 0.55) / 1.45);
-      sharpPeaks.push({ s: curr.startS, weight });
+      sharpPeaks.push({ s: curr.startS, x: curr.xs[0], y: curr.ys[0], weight });
     }
   }
 
@@ -264,7 +273,7 @@ function compileContour(): CompiledContour {
     speedLut[i] = rawSpeed[i] * timeScale;
   }
 
-  return { runs, peakLut, speedLut };
+  return { runs, sharpPeaks, peakLut, speedLut };
 }
 
 /**
@@ -304,6 +313,20 @@ function buildColorLut(
 const CONTOUR = compileContour();
 
 // Pure electric-violet & crisp-white pre-baked gradient stop palettes
+const PHOSPHOR_WAKE_HALO_LUT = buildColorLut(
+  0.22,
+  1.6,
+  [91, 33, 182],
+  [124, 58, 237],
+  [167, 139, 250]
+);
+const PHOSPHOR_WAKE_TRACE_LUT = buildColorLut(
+  0.54,
+  1.45,
+  [124, 58, 237],
+  [167, 139, 250],
+  [221, 214, 254]
+);
 const HALO_TAIL_LUT = buildColorLut(
   0.34,
   2.0,
@@ -530,6 +553,7 @@ export const MjLogoCometOverlay = memo(function MjLogoCometOverlay({
     let lastTimestamp = 0;
     let progress = 0.08;
     let smoothedFlare = 0;
+    const peakPhosphor = new Float32Array(CONTOUR.sharpPeaks.length);
 
     // Previous frame dirty rectangle (avoids full-canvas clear every frame)
     let hasDirtyRect = false;
@@ -650,12 +674,18 @@ export const MjLogoCometOverlay = memo(function MjLogoCometOverlay({
       // vibrantly without requiring CSS mix-blend-mode readback on the canvas.
       ctx.globalCompositeOperation = "lighter";
 
-      // 1. Mathematically seamless gradient tail (zero brightness steps, zero beading)
+      // 1. Oscilloscope-style Phosphor Edge Wake + seamless hot comet tail
       if (!staticRender) {
         const headDist = progress;
+        const wakeStart = headDist - WAKE_ARC_FRACTION;
         const tailStart = headDist - TAIL_ARC_FRACTION;
 
-        drawSeamlessTailLayer(tailStart, headDist, 8.2 * scale, HALO_TAIL_LUT, true);
+        // Lingering electric-violet phosphor persistence along recently traced edges
+        drawSeamlessTailLayer(wakeStart, headDist, 5.2 * scale, PHOSPHOR_WAKE_HALO_LUT, true);
+        drawSeamlessTailLayer(wakeStart, headDist, 1.55 * scale, PHOSPHOR_WAKE_TRACE_LUT, false);
+
+        // Blazing hot comet tail cooling seamlessly into the phosphor wake
+        drawSeamlessTailLayer(tailStart, headDist, 8.2 * scale, HALO_TAIL_LUT, false);
         drawSeamlessTailLayer(
           tailStart + TAIL_ARC_FRACTION * 0.08,
           headDist,
@@ -670,6 +700,21 @@ export const MjLogoCometOverlay = memo(function MjLogoCometOverlay({
           CORE_TAIL_LUT,
           false
         );
+
+        // Lingering pinpoint phosphor embers at recently struck sharp peaks
+        const peaks = CONTOUR.sharpPeaks;
+        for (let p = 0; p < peaks.length; p++) {
+          const charge = peakPhosphor[p];
+          if (charge <= 0.025) continue;
+          const px = pad + peaks[p].x * logoSize;
+          const py = pad + peaks[p].y * logoSize;
+          const emberSize = scale * (14 + charge * 11);
+          const halfEmber = emberSize * 0.5;
+          ctx.globalAlpha = Math.min(0.62, charge * 0.58);
+          ctx.drawImage(haloSprite, px - halfEmber, py - halfEmber, emberSize, emberSize);
+          expandBounds(px - halfEmber, py - halfEmber);
+          expandBounds(px + halfEmber, py + halfEmber);
+        }
       }
 
       // 2. Pure white & electric-violet star head via GPU bilinear sprites (2 drawImage calls)
@@ -750,8 +795,26 @@ export const MjLogoCometOverlay = memo(function MjLogoCometOverlay({
       const dt = Math.min(0.034, Math.max(0.001, rawDt));
       lastTimestamp = now;
 
+      const prevProgress = progress;
       const speedMult = sampleLut(CONTOUR.speedLut, progress);
-      progress = (progress + (dt * speedMult) / LAP_DURATION_SEC) % 1;
+      const step = (dt * speedMult) / LAP_DURATION_SEC;
+      progress = (progress + step) % 1;
+
+      // Charge sharp peak phosphor embers when traversed and decay smoothly
+      const peakDecay = Math.exp(-dt * 1.85);
+      const peaks = CONTOUR.sharpPeaks;
+      for (let p = 0; p < peaks.length; p++) {
+        let charge = peakPhosphor[p] * peakDecay;
+        const ps = peaks[p].s;
+        const crossed =
+          prevProgress <= progress
+            ? ps >= prevProgress && ps <= progress
+            : ps >= prevProgress || ps <= progress;
+        if (crossed) {
+          charge = Math.max(charge, peaks[p].weight);
+        }
+        peakPhosphor[p] = charge > 0.01 ? charge : 0;
+      }
 
       const targetFlare = sampleLut(CONTOUR.peakLut, progress);
       const rate = targetFlare > smoothedFlare ? 11.0 : 5.5;
